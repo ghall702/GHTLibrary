@@ -46,6 +46,14 @@ final class SecureWebView: WKWebView {
 
     override func menu(for event: NSEvent) -> NSMenu? { nil }
 
+    /// Scroll events go to the page-turn view first.
+    var scrollHandler: ((NSEvent) -> Bool)?
+
+    override func scrollWheel(with event: NSEvent) {
+        if scrollHandler?(event) == true { return }
+        super.scrollWheel(with: event)
+    }
+
     @objc func copy(_ sender: Any?) {}
     @objc func cut(_ sender: Any?) {}
     override func printView(_ sender: Any?) {}
@@ -72,13 +80,46 @@ private final class WeakMessageHandler: NSObject, WKScriptMessageHandler {
 /// Paginated EPUB reading: each spine item is laid out in CSS columns, one
 /// or two to a screen, and turned like pages.
 @MainActor
-final class EPUBReaderController: NSObject, WKNavigationDelegate {
+final class EPUBReaderController: NSObject, WKNavigationDelegate, PageSource {
     let webView: SecureWebView
     private let book: EPUBBook
     private let schemeHandler: EPUBSchemeHandler
 
     /// (page, total, spine, column) — one-based page across the whole book.
     var onPosition: ((Int, Int, Int, Int) -> Void)?
+
+    var onSettled: (() -> Void)?
+    var onScroll: ((NSEvent) -> Bool)? {
+        get { webView.scrollHandler }
+        set { webView.scrollHandler = newValue }
+    }
+
+    var contentView: NSView { webView }
+    var verticalSwipesTurnPages: Bool { true }
+
+    var canGoNext: Bool {
+        if spineIndex + 1 < book.spine.count { return true }
+        guard let count = chapterCounts[spineIndex] else { return true }
+        return column + spread < count
+    }
+
+    var canGoPrevious: Bool { spineIndex > 0 || column > 0 }
+
+    func goNext() { next() }
+    func goPrevious() { previous() }
+
+    func snapshot() async -> CGImage? {
+        // Let the last scroll reach the screen first.
+        try? await Task.sleep(for: .milliseconds(30))
+        let config = WKSnapshotConfiguration()
+        config.afterScreenUpdates = true
+        let image: NSImage? = await withCheckedContinuation { continuation in
+            webView.takeSnapshot(with: config) { image, _ in
+                continuation.resume(returning: image)
+            }
+        }
+        return image?.cgImage(forProposedRect: nil, context: nil, hints: nil)
+    }
 
     private(set) var spineIndex = 0
     private var column = 0
@@ -170,6 +211,7 @@ final class EPUBReaderController: NSObject, WKNavigationDelegate {
             chapterCounts[spineIndex] = count
             isLoading = false
             report()
+            onSettled?()
         case "turn":
             if (message["dir"] as? String) == "prev" { previous() } else { next() }
         default:
@@ -295,17 +337,8 @@ final class EPUBReaderController: NSObject, WKNavigationDelegate {
       ['contextmenu', 'copy', 'cut', 'dragstart', 'selectstart'].forEach((t) =>
         document.addEventListener(t, (e) => e.preventDefault(), true));
       window.print = function () {};
-      let acc = 0, locked = false;
-      window.addEventListener('wheel', (e) => {
-        e.preventDefault();
-        if (locked) return;
-        acc += Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY;
-        if (Math.abs(acc) > 60) {
-          post({ type: 'turn', dir: acc > 0 ? 'next' : 'prev' });
-          acc = 0; locked = true;
-          setTimeout(() => { locked = false; }, 450);
-        }
-      }, { passive: false });
+      // Scrolling is handled natively (fluid page turns), never by the page.
+      window.addEventListener('wheel', (e) => e.preventDefault(), { passive: false });
     })();
     """#
 }

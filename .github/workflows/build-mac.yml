@@ -5,6 +5,9 @@ on:
     branches: ["main", "claude/**"]
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   build:
     runs-on: macos-15
@@ -16,7 +19,6 @@ jobs:
 
       - name: Build (ad-hoc signed)
         run: |
-          set -o pipefail
           xcodebuild \
             -project GeorgeHallLibrary.xcodeproj \
             -target GeorgeHallLibrary \
@@ -28,17 +30,21 @@ jobs:
           grep -E "error:|warning:" build.log | sort -u || true
           grep -q "BUILD SUCCEEDED" build.log
 
-      - name: Package
+      - name: Make installer (drag to Applications)
         run: |
-          cd build/Release
-          codesign -dv --entitlements - "George Hall Library.app" || true
-          ditto -c -k --keepParent "George Hall Library.app" ../../GeorgeHallLibrary-mac.zip
+          mkdir -p dmg
+          cp -R "build/Release/George Hall Library.app" dmg/
+          ln -s /Applications dmg/Applications
+          hdiutil create -volname "George Hall Library" -srcfolder dmg -ov -format UDZO GeorgeHallLibrary.dmg
+          (cd build/Release && ditto -c -k --keepParent "George Hall Library.app" ../../GeorgeHallLibrary-mac.zip)
 
-      - name: Upload app
+      - name: Upload build
         uses: actions/upload-artifact@v4
         with:
           name: GeorgeHallLibrary-mac
-          path: GeorgeHallLibrary-mac.zip
+          path: |
+            GeorgeHallLibrary.dmg
+            GeorgeHallLibrary-mac.zip
 
       - name: Upload build log
         if: always()
@@ -46,3 +52,19 @@ jobs:
         with:
           name: build-log
           path: build.log
+
+      - name: Publish release
+        if: github.ref_name == github.event.repository.default_branch
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag="v1.0.${{ github.run_number }}"
+          gh release create "$tag" GeorgeHallLibrary.dmg GeorgeHallLibrary-mac.zip \
+            --target "${{ github.sha }}" \
+            --title "George Hall Library $tag" \
+            --latest \
+            --notes "**Download:** GeorgeHallLibrary.dmg — open it and drag George Hall Library into Applications.
+
+          The first time you open it, macOS may say it can't check the app. Open **System Settings → Privacy & Security**, scroll down and click **Open Anyway**.
+
+          Requires macOS 14 Sonoma or later. Runs on Apple silicon and Intel Macs."

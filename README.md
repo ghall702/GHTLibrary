@@ -1,8 +1,63 @@
-# George Hall Library for Mac
+<div align="center">
 
-A native macOS app (SwiftUI, macOS 14+) for browsing the George Hall Library, reading books offline and, for managers, sending books to people. It talks to `https://library.georgehalltuition.com/api/app/v1` as a public OAuth client. The app holds no server secret.
+<img src="docs/icon.png" width="128" height="128" alt="George Hall Library icon">
 
-## Getting started
+# George Hall Library
+
+**The George Hall Tuition library, on your Mac.**<br>
+Browse every book you can read, keep books for offline reading, and turn pages with a real page turn: by touch, on a smartboard, or with a trackpad.
+
+<br>
+
+<a href="https://github.com/ghall702/GHTLibrary/releases/latest/download/GeorgeHallLibrary.dmg">
+  <img src="docs/download-button.svg" width="320" height="64" alt="Download George Hall Library for Mac">
+</a>
+
+<br><br>
+
+[![Build](https://github.com/ghall702/GHTLibrary/actions/workflows/build-mac.yml/badge.svg)](https://github.com/ghall702/GHTLibrary/actions/workflows/build-mac.yml)
+![macOS 14+](https://img.shields.io/badge/macOS-14%2B-122952?logo=apple&logoColor=white)
+![Apple silicon and Intel](https://img.shields.io/badge/Apple%20silicon%20%26%20Intel-universal-cca345)
+
+</div>
+
+---
+
+## Install
+
+1. **[Download GeorgeHallLibrary.dmg](https://github.com/ghall702/GHTLibrary/releases/latest/download/GeorgeHallLibrary.dmg)** and open it.
+2. **Drag George Hall Library into Applications.**
+3. **Open it.** The first time, macOS may say it can't check the app. Go to **System Settings → Privacy & Security**, scroll down and click **Open Anyway**. You only need to do this once.
+
+Then sign in with your George Hall Tuition Microsoft 365 account.
+
+> Every version is on the [Releases page](https://github.com/ghall702/GHTLibrary/releases). Needs macOS 14 Sonoma or later.
+
+## What it does
+
+| | |
+| --- | --- |
+| 📚 **Your library** | Every book you're allowed to read, by shelf, with search by title, author, series or ISBN. |
+| 📖 **Real page turns** | Pages turn in 3D and follow your finger as you drag. Two-page spreads turn over the spine like a book. Prefer a slide or no animation? Change it in the reader or in Settings. |
+| ✋ **Touch and smartboards** | Drag the page, tap its left or right edge, or use the large on-screen arrows. Works with touchscreen Macs, smartboards, trackpads, mouse wheels, arrow keys and presentation clickers. Full screen with one click. |
+| ✈️ **Read offline** | Choose **Keep Offline** to read without internet for 30 days. Books on your Mac are encrypted and open only in this app. |
+| 📨 **Sent to you** | Books your teachers send you arrive in your inbox, with an unread badge on the Dock icon. |
+| 🧑‍🏫 **Send books** | Staff can send a book to students or colleagues with a note. |
+
+## Using it on a smartboard
+
+- Click **Full Screen** in the reader's toolbar (or press ⌃⌘F).
+- **Drag** across the page to turn it. The page follows your finger, so you can stop halfway and let go to put it back.
+- **Tap** near the left or right edge to go back or forward. The big arrows appear whenever you touch the board and fade away after a few seconds.
+- Clickers and pens that send **Page Up / Page Down**, the **arrow keys** or **Space** turn pages too.
+- Choose **Two Pages** for a book-style spread on a wide board.
+
+---
+
+<details>
+<summary><b>For developers</b></summary>
+
+### Getting started
 
 1. **Register the client once** (on a Mac with internet access):
    ```sh
@@ -15,7 +70,7 @@ A native macOS app (SwiftUI, macOS 14+) for browsing the George Hall Library, re
 
 Until a `client_id` is set, the sign-in screen says the app isn't set up yet.
 
-## Layout
+### Layout
 
 ```
 GeorgeHallLibrary/
@@ -25,14 +80,15 @@ GeorgeHallLibrary/
   Security/   Keychain, encrypted state store, .ghl book cipher, on-disk paths
   Offline/    Keep offline / remove / renew / expire
   Reading/    Reading sessions and the encrypted reading-event queue
-  Reader/     PDF (PDFKit, from memory) and EPUB (in-memory zip + WKURLSchemeHandler)
+  Reader/     PDF (PDFKit, from memory), EPUB (in-memory zip + WKURLSchemeHandler),
+              PageTurnView (3D page turn / slide, finger-tracking, touch and trackpad)
   Stores/     Catalogue, inbox, progress, network monitor, in-memory cover cache
   Views/      Home, library grid, book detail, inbox, offline books, send book, reader, settings
 Support/      Info.plist (ghlibrary URL scheme), entitlements
 scripts/      register-client.sh
 ```
 
-## How the brief is met
+### How the brief is met
 
 | Brief | Where |
 | --- | --- |
@@ -54,7 +110,7 @@ scripts/      register-client.sh
 
 Covers load into memory only, so one person's covers are never left on disk for the next.
 
-## The `.ghl` format
+### The `.ghl` format
 
 ```
 "GHL1" | chunkSize u32 | plainLength u64 | chunkCount u32
@@ -62,16 +118,18 @@ repeat: sealedLength u32 | nonce(12) ‖ ciphertext ‖ tag(16)
 ```
 Each chunk's AAD binds its index, the chunk count and the total length, so chunks can't be reordered, dropped or truncated.
 
-## Checks still to do on a Mac
+### Checks still to do on a Mac
 
-This code was written and partly tested on Linux. Every file passes `swiftc -parse`. The model decoding, the `.ghl` cipher (round trip and tamper, truncation and wrong-key rejection) and the in-memory EPUB/zip reader were compiled and run against test data. The AppKit, SwiftUI, PDFKit and WebKit layers have **not** been compiled yet. Expect to fix a few compiler errors the first time you build in Xcode, then check:
+The app builds on every push (GitHub Actions, Xcode 16, macOS 15). The model decoding, the `.ghl` cipher and the in-memory EPUB reader were also tested against sample data. Things to try by hand on a real Mac:
 
 - Sign-in round trip, token refresh, and sign-out wiping `~/Library/Containers/com.georgehalltuition.library/Data/Library/Application Support/com.georgehalltuition.library/`.
-- PDF and EPUB reading, single and two-page, arrow keys and trackpad swipes; copy, context menu and print stay disabled.
+- PDF and EPUB reading, single and two-page; page turns by drag, edge tap, trackpad swipe, mouse wheel, arrow keys and a clicker; touch on a smartboard or touchscreen Mac; copy, context menu and print stay disabled.
 - Keep Offline, then read with Wi-Fi off; Remove from This Mac; licence expiry.
 - Reading events queue while offline and send on reconnect.
 
-## Notes
+### Notes
 
 - Any assistant feature added later must be called **Copilot**, with no AI provider named.
 - As the brief asks, the app shows no in-app notice about reading records. The school's own privacy notice should cover this tracking.
+
+</details>

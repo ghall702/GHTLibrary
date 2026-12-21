@@ -3,6 +3,7 @@ import SwiftUI
 struct SettingsView: View {
     @Environment(AppModel.self) private var model
     @State private var confirmRemoveAll = false
+    @AppStorage("reader.turnStyle") private var turnStyle: PageTurnStyle = .turn
 
     var body: some View {
         Form {
@@ -15,6 +16,14 @@ struct SettingsView: View {
                 } else {
                     Text("Not signed in.").foregroundStyle(.secondary)
                 }
+            }
+            Section("Reading") {
+                Picker("Page animation", selection: $turnStyle) {
+                    ForEach(PageTurnStyle.allCases) { Text($0.label).tag($0) }
+                }
+                Text("Drag a page, swipe, tap the edges of the page, or use the arrow keys to turn. Works with touch screens and smartboards.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
             }
             Section("Books on This Mac") {
                 LabeledContent("Books", value: String(model.offline.entries.count))
