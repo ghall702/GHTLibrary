@@ -1,0 +1,47 @@
+name: Build Mac app
+
+on:
+  push:
+    branches: ["main", "claude/**"]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Show Xcode
+        run: xcodebuild -version
+
+      - name: Build (ad-hoc signed)
+        run: |
+          set -o pipefail
+          xcodebuild \
+            -project GeorgeHallLibrary.xcodeproj \
+            -target GeorgeHallLibrary \
+            -configuration Release \
+            CODE_SIGN_IDENTITY=- \
+            CODE_SIGN_STYLE=Manual \
+            DEVELOPMENT_TEAM= \
+            build 2>&1 | tee build.log | grep -E "error:|warning: .*(isolat|Sendable)|BUILD" || true
+          test -d "build/Release/George Hall Library.app"
+
+      - name: Package
+        run: |
+          cd build/Release
+          codesign -dv --entitlements - "George Hall Library.app" || true
+          ditto -c -k --keepParent "George Hall Library.app" ../../GeorgeHallLibrary-mac.zip
+
+      - name: Upload app
+        uses: actions/upload-artifact@v4
+        with:
+          name: GeorgeHallLibrary-mac
+          path: GeorgeHallLibrary-mac.zip
+
+      - name: Upload build log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-log
+          path: build.log
