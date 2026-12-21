@@ -3,7 +3,8 @@ import Foundation
 
 /// Loads cover images into memory only (no disk cache), so one person's
 /// covers are never left behind for another. Cleared on sign-out.
-actor ImageLoader {
+@MainActor
+final class ImageLoader {
     static let shared = ImageLoader()
 
     private let cache = NSCache<NSString, NSImage>()
@@ -33,7 +34,7 @@ actor ImageLoader {
         }
     }
 
-    private func image(key: String, load: @escaping @Sendable () async -> NSImage?) async -> NSImage? {
+    private func image(key: String, load: @escaping () async -> NSImage?) async -> NSImage? {
         if let hit = cache.object(forKey: key as NSString) { return hit }
         if let running = inFlight[key] { return await running.value }
         let task = Task { await load() }

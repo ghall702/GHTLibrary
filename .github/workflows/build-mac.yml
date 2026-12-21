@@ -24,8 +24,9 @@ jobs:
             CODE_SIGN_IDENTITY=- \
             CODE_SIGN_STYLE=Manual \
             DEVELOPMENT_TEAM= \
-            build 2>&1 | tee build.log | grep -E "error:|warning: .*(isolat|Sendable)|BUILD" || true
-          test -d "build/Release/George Hall Library.app"
+            build > build.log 2>&1 || true
+          grep -E "error:|warning:" build.log | sort -u || true
+          grep -q "BUILD SUCCEEDED" build.log
 
       - name: Package
         run: |

@@ -57,7 +57,7 @@ final class APIClient: @unchecked Sendable {
         request.setValue("application/json", forHTTPHeaderField: "Accept")
         if method != "GET" {
             request.setValue("application/json", forHTTPHeaderField: "Content-Type")
-            request.httpBody = try JSONEncoder().encode(body ?? EmptyBody())
+            request.httpBody = try JSONEncoder().encode(AnyEncodable(body ?? EmptyBody()))
         }
 
         do {
@@ -156,5 +156,18 @@ enum BookDownloader {
                                   message: "The book couldn't be downloaded. Please try again.")
         }
         return data
+    }
+}
+
+/// Wraps any Encodable value so it can be passed to JSONEncoder.
+private struct AnyEncodable: Encodable {
+    let value: any Encodable
+
+    init(_ value: any Encodable) {
+        self.value = value
+    }
+
+    func encode(to encoder: Encoder) throws {
+        try value.encode(to: encoder)
     }
 }

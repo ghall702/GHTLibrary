@@ -167,7 +167,7 @@ final class AppModel {
         catalogue.reset()
         progress.reset()
         recorder.reset()
-        await ImageLoader.shared.clear()
+        ImageLoader.shared.clear()
         SecureStore.shared.wipeAll()
         await tokens.clear()
 
