@@ -4,6 +4,8 @@ struct SettingsView: View {
     @Environment(AppModel.self) private var model
     @State private var confirmRemoveAll = false
     @AppStorage("reader.turnStyle") private var turnStyle: PageTurnStyle = .turn
+    @AppStorage("updates.automatic") private var automaticUpdates = true
+    @Environment(UpdateChecker.self) private var updates
 
     var body: some View {
         Form {
@@ -24,6 +26,11 @@ struct SettingsView: View {
                 Text("Drag a page, swipe, tap the edges of the page, or use the arrow keys to turn. Works with touch screens and smartboards.")
                     .font(.caption)
                     .foregroundStyle(.secondary)
+            }
+            Section("Updates") {
+                LabeledContent("Version", value: updates.currentVersion)
+                Toggle("Check for updates automatically", isOn: $automaticUpdates)
+                CheckForUpdatesCommand(updates: updates)
             }
             Section("Books on This Mac") {
                 LabeledContent("Books", value: String(model.offline.entries.count))
