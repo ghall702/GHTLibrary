@@ -44,7 +44,7 @@ final class ReaderState {
         do {
             let (data, declared) = try await model.loadBookData(bookID)
             let format = declared != .unknown ? declared : Self.sniff(data)
-            let saved = model.progress.entries[bookID]
+            let saved = model.progress.entries[model.info(for: bookID).id]
             let session = model.makeSession(for: bookID)
             self.session = session
 

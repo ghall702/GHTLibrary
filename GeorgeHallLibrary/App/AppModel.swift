@@ -265,7 +265,8 @@ final class AppModel {
 
     func makeSession(for bookID: String) -> ReaderSession {
         let info = info(for: bookID)
-        let session = ReaderSession(bookID: bookID, title: info.title, authors: info.authors, format: info.format,
+        // Reading records and progress use the book's UUID, even if it was opened by slug.
+        let session = ReaderSession(bookID: info.id, title: info.title, authors: info.authors, format: info.format,
                                     cover: info.cover, recorder: recorder, progress: progress)
         openSessions[session.sessionID] = session
         return session

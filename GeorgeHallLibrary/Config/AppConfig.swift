@@ -11,7 +11,7 @@ enum AppConfig {
     static let apiBase = "https://library.georgehalltuition.com/api/app/v1"
 
     /// Returned by `POST {registration_endpoint}` (see scripts/register-client.sh).
-    static let clientID = "REPLACE_WITH_REGISTERED_CLIENT_ID"
+    static let clientID = "3c4bc57d-caaa-4eb3-a59f-4c9bbd0883ba"
 
     static let redirectURI = "ghlibrary://oauth/callback"
     static let callbackScheme = "ghlibrary"
