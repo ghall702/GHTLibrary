@@ -1,4 +1,8 @@
 #!/bin/sh
+# HISTORICAL: the app is already registered (client 3c4bc57d-caaa-4eb3-a59f-4c9bbd0883ba)
+# and open registration on the server is now closed, so this script will be
+# refused. Kept for reference only.
+#
 # Registers "George Hall Library for Mac" as a public OAuth client, ONCE, at
 # development time. Prints the client_id. With --write it also puts the
 # client_id into GeorgeHallLibrary/Config/AppConfig.swift.

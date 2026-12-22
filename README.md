@@ -59,16 +59,13 @@ Then sign in with your George Hall Tuition Microsoft 365 account.
 
 ### Getting started
 
-1. **Register the client once** (on a Mac with internet access):
-   ```sh
-   scripts/register-client.sh --write
-   ```
-   This reads the discovery document, registers "George Hall Library for Mac" with redirect URI `ghlibrary://oauth/callback`, and writes the returned `client_id` into `GeorgeHallLibrary/Config/AppConfig.swift`. **Send that `client_id` to George** so the server can be locked to this app. Don't run it again for each install.
-2. Open `GeorgeHallLibrary.xcodeproj` in Xcode 16 or later.
-3. In *Signing & Capabilities*, choose your team. App Sandbox and Hardened Runtime are already on. Signing with a team lets the app use the data-protection Keychain.
-4. Build and run (⌘R).
+1. Open `GeorgeHallLibrary.xcodeproj` in Xcode 16 or later.
+2. In *Signing & Capabilities*, choose your team. App Sandbox and Hardened Runtime are already on.
+3. Build and run (⌘R).
 
-Until a `client_id` is set, the sign-in screen says the app isn't set up yet.
+The app is registered with the library's sign-in server as public OAuth client `3c4bc57d-caaa-4eb3-a59f-4c9bbd0883ba` (in `Config/AppConfig.swift`). Open registration is now closed and the API only accepts tokens issued to this client, so **don't register a new client**. A future Windows or iPad app needs its client ID added on the server (`ALLOWED_APP_CLIENTS`).
+
+Pushing to the default branch builds the app on GitHub Actions and publishes a release with the `.dmg`; the app's update checker picks it up.
 
 ### Layout
 
@@ -85,7 +82,7 @@ GeorgeHallLibrary/
   Stores/     Catalogue, inbox, progress, network monitor, in-memory cover cache
   Views/      Home, library grid, book detail, inbox, offline books, send book, reader, settings
 Support/      Info.plist (ghlibrary URL scheme), entitlements
-scripts/      register-client.sh
+scripts/      register-client.sh (historical: registration is now closed)
 ```
 
 ### How the brief is met
