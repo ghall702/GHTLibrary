@@ -857,7 +857,7 @@ final class PDFBookView: NSView, ReaderSurface {
         switch drag {
         case let .pending(start, _):
             let dx = p.x - start.x, dy = p.y - start.y
-            guard hypot(dx, dy) > 6 else { return }
+            guard hypot(dx, dy) >= 10 else { return } // under 10 pt it is still a tap
             if abs(dy) > abs(dx) {
                 drag = zoom > 1.01 ? .panning(last: convert(event.locationInWindow, from: nil)) : .ignored
                 return
