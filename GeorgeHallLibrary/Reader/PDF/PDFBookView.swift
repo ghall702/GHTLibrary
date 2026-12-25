@@ -60,7 +60,7 @@ final class PDFBookView: NSView, ReaderSurface {
     private var renderScale: CGFloat = 2
     private var renderGeneration = 0
     private var pending: Set<Int> = []
-    nonisolated(unsafe) private static let renderQueue = DispatchQueue(label: "library.pdf-render", qos: .userInitiated)
+    nonisolated private static let renderQueue = DispatchQueue(label: "library.pdf-render", qos: .userInitiated)
     private static let cacheRadius = 3
 
     // MARK: Layers
@@ -90,8 +90,8 @@ final class PDFBookView: NSView, ReaderSurface {
     private let fCreaseMask = CAShapeLayer()
     private let fCrease = CAGradientLayer()
 
-    nonisolated(unsafe) private static let paper = CGColor(red: 0.992, green: 0.980, blue: 0.957, alpha: 1)
-    nonisolated(unsafe) private static let shadowInk = CGColor(red: 0.12, green: 0.15, blue: 0.22, alpha: 1)
+    nonisolated private static let paper = CGColor(red: 0.992, green: 0.980, blue: 0.957, alpha: 1)
+    nonisolated private static let shadowInk = CGColor(red: 0.12, green: 0.15, blue: 0.22, alpha: 1)
 
     // MARK: Turning state
 
@@ -514,7 +514,7 @@ final class PDFBookView: NSView, ReaderSurface {
 
     private struct PageBox: @unchecked Sendable { let page: CGPDFPage }
     private struct ImageBox: @unchecked Sendable { let image: CGImage? }
-    nonisolated(unsafe) private static let drawLock = NSLock()
+    nonisolated private static let drawLock = NSLock()
 
     /// Draws one page onto warm paper, fitted proportionally and centred in
     /// the slot (never stretched), with a small page number at the bottom right.

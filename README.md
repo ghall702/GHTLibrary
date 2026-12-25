@@ -5,7 +5,7 @@
 # George Hall Library
 
 **The George Hall Tuition library, on your Mac.**<br>
-Browse every book you can read, keep books for offline reading, and turn pages with a real page turn: by touch, on a smartboard, or with a trackpad.
+Browse every book you can read, keep books for offline reading, turn pages like real paper by touch, on a smartboard or with a trackpad, and Ask Copilot about the book you're reading.
 
 <br>
 
@@ -38,7 +38,8 @@ Then sign in with your George Hall Tuition Microsoft 365 account.
 | | |
 | --- | --- |
 | 📚 **Your library** | Every book you're allowed to read, by shelf, with search by title, author, series or ISBN. |
-| 📖 **Real page turns** | Pages turn in 3D and follow your finger as you drag. Two-page spreads turn over the spine like a book. Prefer a slide or no animation? Change it in the reader or in Settings. |
+| 📖 **Real page turns** | Grab a PDF page and it curls under your finger, showing the next page, the crease and the shadow. Let go past halfway to turn it, or before to put it back. EPUB pages tilt gently as they turn. Each turn plays George's recorded page sound; mute it from the speaker button. |
+| ✨ **Ask Copilot** | Press the Copilot button in the reader to ask questions about the book and the page you're on, or make flashcards, summary and recap sheets, phonics sheets and key quotes. Save, share or print the sheets as PDFs. Chats carry over from the library website. |
 | ✋ **Touch and smartboards** | Drag the page, tap its left or right edge, or use the large on-screen arrows. Works with touchscreen Macs, smartboards, trackpads, mouse wheels, arrow keys and presentation clickers. Full screen with one click. |
 | ✈️ **Read offline** | Choose **Keep Offline** to read without internet for 30 days. Books on your Mac are encrypted and open only in this app. |
 | 📨 **Sent to you** | Books your teachers send you arrive in your inbox, with an unread badge on the Dock icon. |
@@ -47,10 +48,11 @@ Then sign in with your George Hall Tuition Microsoft 365 account.
 ## Using it on a smartboard
 
 - Click **Full Screen** in the reader's toolbar (or press ⌃⌘F).
-- **Drag** across the page to turn it. The page follows your finger, so you can stop halfway and let go to put it back.
-- **Tap** near the left or right edge to go back or forward. The big arrows appear whenever you touch the board and fade away after a few seconds.
+- **Drag** a page to turn it. The paper follows your finger, so you can stop halfway and let go to put it back.
+- **Tap** a page to turn it: the right-hand side goes forward, the left goes back. The big arrows appear whenever you touch the board and fade away after a few seconds.
 - Clickers and pens that send **Page Up / Page Down**, the **arrow keys** or **Space** turn pages too.
-- Choose **Two Pages** for a book-style spread on a wide board.
+- Choose **Two Pages** for a book-style spread on a wide board, or **Two Pages, Cover Alone** to keep the front cover on its own.
+- Pinch to zoom into a PDF page; you can still drag a page to turn it while zoomed.
 
 ---
 
@@ -77,12 +79,17 @@ GeorgeHallLibrary/
   Security/   Keychain, encrypted state store, .ghl book cipher, on-disk paths
   Offline/    Keep offline / remove / renew / expire
   Reading/    Reading sessions and the encrypted reading-event queue
-  Reader/     PDF (PDFKit, from memory), EPUB (in-memory zip + WKURLSchemeHandler),
-              PageTurnView (3D page turn / slide, finger-tracking, touch and trackpad)
+  Reader/     PDFBookView (paper curl that follows the pointer, proportional pages,
+              bounded render cache), EPUB (in-memory zip + WKURLSchemeHandler, tilt),
+              PageTurnSound (bundled page-turn-v2.mp3)
+  Copilot/    Ask Copilot: service (streaming NDJSON), view model, Aurora Glow UI,
+              per-account sheet cache. Core/ is also the CopilotCore Swift package.
   Stores/     Catalogue, inbox, progress, network monitor, in-memory cover cache
   Views/      Home, library grid, book detail, inbox, offline books, send book, reader, settings
 Support/      Info.plist (ghlibrary URL scheme), entitlements
 scripts/      register-client.sh (historical: registration is now closed)
+Tests/        CopilotCoreTests (`swift test`): NDJSON parsing, chat state, sheet lines,
+              page-image cap, authorised sheet download
 ```
 
 ### How the brief is met
@@ -92,7 +99,7 @@ scripts/      register-client.sh (historical: registration is now closed)
 | OAuth 2.1 code + PKCE (S256), `state` check, `ASWebAuthenticationSession` with callback scheme `ghlibrary`, non-ephemeral | `Auth/OAuth.swift` |
 | Tokens only in the Keychain (`AfterFirstUnlockThisDeviceOnly`, never synced); refresh before expiry and on 401; sign out if refresh is refused | `Security/Keychain.swift`, `TokenManager` |
 | `403 account_disabled` → show the message, sign out, delete all offline books | `APIClient` fatal handler → `AppModel.signOut` |
-| No Save As, Export, Share, Print, drag-out, Quick Look, Open in…, no document types | `LibraryCommands`, `SecurePDFView`, `SecureWebView`, no `CFBundleDocumentTypes` |
+| No Save As, Export, Share, Print, drag-out, Quick Look, Open in…, no document types | `LibraryCommands`, `PDFBookView` (no selection, menu or drag-out), `SecureWebView`, no `CFBundleDocumentTypes` |
 | Download `url` straight into memory, never stored or logged; ephemeral session with no cache | `BookDownloader`, `HTTP.session` |
 | AES-GCM with `offline.key`, 1 MB chunks, a random nonce per chunk; ciphertext only, `<uuid>.ghl` | `Security/BookCipher.swift`, `OfflineLibrary.keep` |
 | Folders excluded from backup and Spotlight | `AppPaths` (`isExcludedFromBackup`, `.noindex` folders) |
@@ -104,6 +111,8 @@ scripts/      register-client.sh (historical: registration is now closed)
 | Inbox with unread badge (sidebar and Dock); opening an item marks it read and opens the book; polled on activation and every 3 minutes | `InboxStore`, `InboxView` |
 | Catalogue paged 200 at a time on launch and activation; kept per account and wiped on sign-out | `CatalogueStore` |
 | `can_open_books_in_app` false → "Open on the Library Website" in place of Read and Keep Offline | `BookDetailView`, `BookOpener` |
+| Copilot only through the library API with the person's token; named Copilot only; no conversation text logged or stored; sheets cached per account and wiped on sign-out | `Copilot/` |
+| Page turning: drag-tracked PDF fold, 700 ms programmatic turns, half-page/flick commit, EPUB 450 ms tilt with the website's tap and swipe rules, recorded sound at 0.9 gain with `ghl-sound` preference | `Reader/` |
 
 Covers load into memory only, so one person's covers are never left on disk for the next.
 

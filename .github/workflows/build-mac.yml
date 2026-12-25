@@ -38,6 +38,18 @@ jobs:
           grep -E "error:|warning:" build.log | sort -u || true
           grep -q "BUILD SUCCEEDED" build.log
 
+      - name: Check app bundle
+        run: |
+          app="build/Release/George Hall Library.app"
+          test -f "$app/Contents/Resources/page-turn-v2.mp3" && echo "Page-turn sound bundled"
+          xcrun assetutil --info "$app/Contents/Resources/Assets.car" | grep -q CopilotLogo && echo "Copilot logo bundled"
+          lipo -archs "$app/Contents/MacOS/George Hall Library"
+          # Copilot is only ever called Copilot: no AI provider or model names in the app.
+          if strings -a "$app/Contents/MacOS/George Hall Library" | grep -iE "openai|anthropic|gemini|chatgpt|gpt-[0-9]|claude|mistral"; then
+            echo "Found an AI provider or model name in the app"; exit 1
+          fi
+          echo "No AI provider names found"
+
       - name: Make installer (drag to Applications)
         run: |
           mkdir -p dmg
