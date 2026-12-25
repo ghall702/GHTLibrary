@@ -19,7 +19,7 @@ final class APIClient: @unchecked Sendable {
         fatalHandler = handler
     }
 
-    private func reportFatal(_ error: APIError) {
+    func reportFatal(_ error: APIError) {
         lock.lock()
         let handler = fatalHandler
         lock.unlock()
@@ -63,6 +63,10 @@ final class APIClient: @unchecked Sendable {
         do {
             var token = try await tokens.accessToken()
             var (data, response) = try await perform(request, token: token)
+            // invalid_client: this build isn't approved; a new token won't help.
+            if response.statusCode == 401, CopilotFailure.errorCode(in: data) == "invalid_client" {
+                throw APIError.from(status: 401, data: data)
+            }
             if response.statusCode == 401 {
                 token = try await tokens.accessTokenAfterUnauthorized(failed: token)
                 (data, response) = try await perform(request, token: token)

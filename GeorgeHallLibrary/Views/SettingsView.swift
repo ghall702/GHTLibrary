@@ -4,6 +4,7 @@ struct SettingsView: View {
     @Environment(AppModel.self) private var model
     @State private var confirmRemoveAll = false
     @AppStorage("reader.turnStyle") private var turnStyle: PageTurnStyle = .turn
+    @AppStorage(PageTurnSound.preferenceKey) private var sound = "on"
     @AppStorage("updates.automatic") private var automaticUpdates = true
     @Environment(UpdateChecker.self) private var updates
 
@@ -23,7 +24,8 @@ struct SettingsView: View {
                 Picker("Page animation", selection: $turnStyle) {
                     ForEach(PageTurnStyle.allCases) { Text($0.label).tag($0) }
                 }
-                Text("Drag a page, swipe, tap the edges of the page, or use the arrow keys to turn. Works with touch screens and smartboards.")
+                Toggle("Page-turn sound", isOn: Binding(get: { sound != "off" }, set: { sound = $0 ? "on" : "off" }))
+                Text("Grab a page and drag it to turn, swipe, tap a page, or use the arrow keys. Works with touch screens and smartboards.")
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }

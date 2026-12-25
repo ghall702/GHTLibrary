@@ -19,14 +19,15 @@ final class ReaderState {
     private(set) var page = 0
     private(set) var total = 0
     private(set) var title = ""
+    private(set) var bookUUID = ""
 
-    @ObservationIgnored private(set) var pdf: PDFReaderController?
-    @ObservationIgnored private(set) var epub: EPUBReaderController?
-    @ObservationIgnored private(set) var turnView: PageTurnView?
+    @ObservationIgnored private(set) var surface: ReaderSurface?
     @ObservationIgnored private var session: ReaderSession?
     @ObservationIgnored private weak var model: AppModel?
     @ObservationIgnored weak var window: NSWindow?
     @ObservationIgnored private var observers: [NSObjectProtocol] = []
+    /// Copilot's starter cards, kept in memory for this reading session.
+    @ObservationIgnored var copilotSuggestions: [CopilotSuggestion]?
 
     var isReady: Bool {
         switch status {
@@ -39,28 +40,30 @@ final class ReaderState {
         guard case .idle = status else { return }
         self.model = model
         status = .loading
-        title = model.info(for: bookID).title
+        let info = model.info(for: bookID)
+        title = info.title
+        bookUUID = info.id
 
         do {
             let (data, declared) = try await model.loadBookData(bookID)
             let format = declared != .unknown ? declared : Self.sniff(data)
-            let saved = model.progress.entries[model.info(for: bookID).id]
+            let saved = model.progress.entries[info.id]
             let session = model.makeSession(for: bookID)
             self.session = session
 
             switch format {
             case .pdf:
                 guard let document = PDFDocument(data: data) else { throw EPUBBook.EPUBError.invalid }
-                let controller = PDFReaderController()
-                controller.onPosition = { [weak self, weak session] page, total in
+                let book = PDFBookView(document: document, data: data)
+                book.style = style
+                book.onPosition = { [weak self, weak session] page, total in
                     self?.page = page
                     self?.total = total
                     session?.pageChanged(page: page, total: total)
                 }
-                pdf = controller
-                turnView = makeTurnView(controller, spread: spread, style: style)
+                surface = book
                 status = .pdf
-                controller.load(document, startPage: saved?.page ?? 1, spread: spread)
+                book.load(startPage: saved?.page ?? 1, spread: spread)
 
             case .epub, .unknown:
                 let book = try await Task.detached(priority: .userInitiated) { try EPUBBook.parse(data) }.value
@@ -72,10 +75,11 @@ final class ReaderState {
                     self?.total = total
                     session?.pageChanged(page: page, total: total, epubSpine: spine, epubColumn: column)
                 }
-                epub = controller
-                turnView = makeTurnView(controller, spread: spread, style: style)
+                let epubSurface = EPUBSurface(controller: controller)
+                epubSurface.style = style
+                surface = epubSurface
                 status = .epub
-                controller.start(spine: saved?.epubSpine ?? 0, column: saved?.epubColumn ?? 0, spread: spread)
+                epubSurface.start(spine: saved?.epubSpine ?? 0, column: saved?.epubColumn ?? 0, spread: spread)
             }
             if let window, !window.isKeyWindow { session.setVisible(false) }
         } catch {
@@ -89,24 +93,29 @@ final class ReaderState {
         return .unknown
     }
 
-    private func makeTurnView(_ source: PageSource, spread: Int, style: PageTurnStyle) -> PageTurnView {
-        let view = PageTurnView(source: source)
-        view.spread = spread
-        view.style = style
-        return view
-    }
-
-    func next() { turnView?.turn(.forward) }
-    func previous() { turnView?.turn(.backward) }
+    func next() { surface?.turn(.forward) }
+    func previous() { surface?.turn(.backward) }
 
     func setSpread(_ value: Int) {
-        pdf?.setSpread(value)
-        epub?.setSpread(value)
-        turnView?.spread = value
+        surface?.setSpread(value)
     }
 
     func setStyle(_ style: PageTurnStyle) {
-        turnView?.style = style
+        surface?.style = style
+    }
+
+    /// The page on screen right now, for a Copilot question.
+    func pageContext() async -> CopilotPageContext {
+        var context = await surface?.pageContext() ?? CopilotPageContext()
+        if total > 0 {
+            context.page = page
+            context.total = total
+        }
+        return context
+    }
+
+    func openingText() async -> String? {
+        await surface?.openingText()
     }
 
     func toggleFullScreen() {
@@ -137,9 +146,7 @@ final class ReaderState {
         observers = []
         if let session { model?.endSession(session) }
         session = nil
-        turnView = nil
-        pdf = nil
-        epub = nil
+        surface = nil
     }
 }
 
@@ -150,8 +157,10 @@ struct ReaderWindow: View {
     @AppStorage("reader.spread") private var spread = 1
     @AppStorage("reader.turnStyle") private var turnStyle: PageTurnStyle = .turn
     @State private var state = ReaderState()
+    @AppStorage(PageTurnSound.preferenceKey) private var sound = "on"
     @State private var controlsVisible = true
     @State private var lastActivity = Date()
+    @State private var copilot: CopilotViewModel?
 
     var body: some View {
         content
@@ -159,13 +168,15 @@ struct ReaderWindow: View {
             .navigationTitle(state.title.isEmpty ? "George Hall Library" : state.title)
             .navigationSubtitle(state.total > 0 ? "Page \(state.page) of \(state.total)" : "")
             .toolbar { toolbar }
+            .toolbar(copilot == nil ? .visible : .hidden, for: .windowToolbar)
             .background(WindowAccessor { state.attach($0) })
-            .background(keyCommands)
+            .background { if copilot == nil { keyCommands } }
             .task(id: model.phase) {
                 switch model.phase {
                 case .signedIn:
                     await state.load(bookID: bookID, model: model, spread: spread, style: turnStyle)
                 case .signedOut:
+                    closeCopilot()
                     state.close()
                     state.window?.close()
                 case .launching:
@@ -176,7 +187,13 @@ struct ReaderWindow: View {
             .onChange(of: spread) { _, value in state.setSpread(value) }
             .onChange(of: turnStyle) { _, value in state.setStyle(value) }
             .onChange(of: state.page) { _, _ in showControls() }
-            .onDisappear { state.close() }
+            .onChange(of: model.network.isOnline) { _, online in
+                if online { copilot?.reconnectIfNeeded() }
+            }
+            .onDisappear {
+                closeCopilot()
+                state.close()
+            }
     }
 
     @ViewBuilder
@@ -190,16 +207,50 @@ struct ReaderWindow: View {
             ContentUnavailableView("This Book Couldn't Be Opened", systemImage: "book.closed",
                                    description: Text(message))
         case .pdf, .epub:
-            if let turnView = state.turnView {
+            if let surface = state.surface {
                 ZStack {
-                    HostedView(view: turnView)
-                    ReaderControls(state: state, visible: controlsVisible)
+                    HostedView(view: surface.view)
+                    ReaderControls(state: state, visible: controlsVisible && copilot == nil)
+                    if let copilot {
+                        CopilotView(model: copilot, onClose: closeCopilot)
+                            .transition(.opacity)
+                            .zIndex(1)
+                    }
                 }
                 .onContinuousHover { phase in
                     if case .active = phase { showControls() }
                 }
             }
         }
+    }
+
+    // MARK: Copilot
+
+    private func openCopilot() {
+        guard copilot == nil, state.isReady, let userID = model.me?.id else { return }
+        let state = self.state
+        let viewModel = CopilotViewModel(
+            bookID: state.bookUUID.isEmpty ? bookID : state.bookUUID,
+            bookTitle: state.title,
+            service: CopilotService(api: model.api),
+            userID: userID,
+            network: model.network,
+            cachedSuggestions: state.copilotSuggestions,
+            pageContext: { await state.pageContext() },
+            openingText: { await state.openingText() })
+        viewModel.onSuggestionsLoaded = { state.copilotSuggestions = $0 }
+        viewModel.onBookGone = { [model] in
+            closeCopilot()
+            model.refreshEverything(force: true)
+        }
+        viewModel.open()
+        withAnimation(.easeOut(duration: 0.2)) { copilot = viewModel }
+    }
+
+    private func closeCopilot() {
+        guard let copilot else { return }
+        copilot.cancel()
+        withAnimation(.easeIn(duration: 0.15)) { self.copilot = nil }
     }
 
     private func showControls() {
@@ -254,12 +305,31 @@ struct ReaderWindow: View {
             .disabled(!state.isReady)
         }
         ToolbarItemGroup(placement: .primaryAction) {
+            Button(action: openCopilot) {
+                CopilotLogo(size: 22)
+                    .frame(width: 40, height: 40)
+                    .contentShape(Circle())
+            }
+            .buttonStyle(.plain)
+            .help("Ask Copilot")
+            .accessibilityLabel("Ask Copilot")
+            .disabled(!state.isReady)
+
             Picker("Layout", selection: $spread) {
                 Label("Single Page", systemImage: "rectangle.portrait").tag(1)
                 Label("Two Pages", systemImage: "book").tag(2)
+                Label("Two Pages, Cover Alone", systemImage: "book.closed").tag(3)
             }
             .pickerStyle(.segmented)
-            .help("Single page or two-page spread")
+            .help("Single page, two-page spread, or spread with the cover on its own")
+
+            Button {
+                sound = sound == "off" ? "on" : "off"
+            } label: {
+                Label(sound == "off" ? "Turn Sound On" : "Mute Page Sound",
+                      systemImage: sound == "off" ? "speaker.slash" : "speaker.wave.2")
+            }
+            .help(sound == "off" ? "Page-turn sound is off" : "Page-turn sound is on")
 
             Menu {
                 Picker("Page Animation", selection: $turnStyle) {

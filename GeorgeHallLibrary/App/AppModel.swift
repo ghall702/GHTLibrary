@@ -106,6 +106,7 @@ final class AppModel {
             recorder.reset()
         }
         let isNewPerson = me?.id != person.id
+        if isNewPerson { CopilotFileCache.keepOnly(user: person.id) }
         me = person
         SecureStore.shared.save(person, as: Self.meStoreName)
         if isNewPerson {
@@ -164,6 +165,7 @@ final class AppModel {
         housekeeping = nil
         inbox.reset()
         offline.wipeAll()
+        CopilotFileCache.wipeAll()
         catalogue.reset()
         progress.reset()
         recorder.reset()

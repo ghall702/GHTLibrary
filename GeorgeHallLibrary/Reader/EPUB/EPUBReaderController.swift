@@ -80,7 +80,7 @@ private final class WeakMessageHandler: NSObject, WKScriptMessageHandler {
 /// Paginated EPUB reading: each spine item is laid out in CSS columns, one
 /// or two to a screen, and turned like pages.
 @MainActor
-final class EPUBReaderController: NSObject, WKNavigationDelegate, PageSource {
+final class EPUBReaderController: NSObject, WKNavigationDelegate {
     let webView: SecureWebView
     private let book: EPUBBook
     private let schemeHandler: EPUBSchemeHandler
@@ -88,14 +88,8 @@ final class EPUBReaderController: NSObject, WKNavigationDelegate, PageSource {
     /// (page, total, spine, column) — one-based page across the whole book.
     var onPosition: ((Int, Int, Int, Int) -> Void)?
 
-    var onSettled: (() -> Void)?
-    var onScroll: ((NSEvent) -> Bool)? {
-        get { webView.scrollHandler }
-        set { webView.scrollHandler = newValue }
-    }
-
-    var contentView: NSView { webView }
-    var verticalSwipesTurnPages: Bool { true }
+    /// A tap or swipe inside the page asked for a turn (the surface animates it).
+    var onTurnRequest: ((TurnDirection) -> Void)?
 
     var canGoNext: Bool {
         if spineIndex + 1 < book.spine.count { return true }
@@ -105,8 +99,12 @@ final class EPUBReaderController: NSObject, WKNavigationDelegate, PageSource {
 
     var canGoPrevious: Bool { spineIndex > 0 || column > 0 }
 
-    func goNext() { next() }
-    func goPrevious() { previous() }
+    /// The text of the chapter on screen, tags stripped, in memory only.
+    func chapterText() async -> String? {
+        let result = try? await webView.evaluateJavaScript("document.body ? document.body.innerText : ''")
+        let text = (result as? String)?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        return text.isEmpty ? nil : text
+    }
 
     func snapshot() async -> CGImage? {
         // Let the last scroll reach the screen first.
@@ -211,9 +209,8 @@ final class EPUBReaderController: NSObject, WKNavigationDelegate, PageSource {
             chapterCounts[spineIndex] = count
             isLoading = false
             report()
-            onSettled?()
         case "turn":
-            if (message["dir"] as? String) == "prev" { previous() } else { next() }
+            onTurnRequest?((message["dir"] as? String) == "prev" ? .backward : .forward)
         default:
             break
         }
@@ -337,8 +334,35 @@ final class EPUBReaderController: NSObject, WKNavigationDelegate, PageSource {
       ['contextmenu', 'copy', 'cut', 'dragstart', 'selectstart'].forEach((t) =>
         document.addEventListener(t, (e) => e.preventDefault(), true));
       window.print = function () {};
-      // Scrolling is handled natively (fluid page turns), never by the page.
+      // Scrolling is handled natively, never by the page.
       window.addEventListener('wheel', (e) => e.preventDefault(), { passive: false });
+
+      // Taps and swipes: one recogniser, the library website's thresholds.
+      let ps = null;
+      document.addEventListener('pointerdown', (e) => {
+        if (!e.isPrimary) return;
+        ps = { x: e.clientX, y: e.clientY, t: performance.now(), target: e.target };
+      }, true);
+      document.addEventListener('pointercancel', () => { ps = null; }, true);
+      document.addEventListener('pointerup', (e) => {
+        if (!ps || !e.isPrimary) return;
+        const s = ps; ps = null;
+        const dx = e.clientX - s.x, dy = e.clientY - s.y;
+        const elapsed = Math.max(performance.now() - s.t, 1);
+        const w = window.innerWidth;
+        if (Math.abs(dx) < 10 && Math.abs(dy) < 10) {
+          const t = s.target;
+          if (t && t.closest && t.closest('a, button, input, select, textarea, [role="button"]')) return;
+          const fx = e.clientX / w;
+          if (fx >= 0.7) post({ type: 'turn', dir: 'next' });
+          else if (fx <= 0.3) post({ type: 'turn', dir: 'prev' });
+          return;
+        }
+        if (Math.abs(dx) <= Math.abs(dy)) return;
+        const far = Math.abs(dx) > w * 0.18;
+        const quick = Math.abs(dx) / elapsed > 0.4 && Math.abs(dx) > 24;
+        if (far || quick) post({ type: 'turn', dir: dx < 0 ? 'next' : 'prev' });
+      }, true);
     })();
     """#
 }
