@@ -371,7 +371,9 @@ final class PDFBookView: NSView, ReaderSurface {
         spreadIndex = spreads.firstIndex { $0.pages.contains(currentPage) } ?? 0
 
         let margin: CGFloat = bounds.width < 700 ? 16 : 32
-        let available = bounds.insetBy(dx: margin, dy: margin)
+        var available = bounds.insetBy(dx: margin, dy: margin)
+        // Room below the book for the page counter, so it never covers a page.
+        available.size.height -= 16
         let bookAspect = aspect * (twoUp ? 2 : 1)
         var size = CGSize(width: available.width, height: available.width / bookAspect)
         if size.height > available.height {
@@ -380,7 +382,7 @@ final class PDFBookView: NSView, ReaderSurface {
         size.width = max(1, size.width.rounded())
         size.height = max(1, size.height.rounded())
         let newSlot = CGSize(width: (twoUp ? size.width / 2 : size.width).rounded(), height: size.height)
-        bookRect = CGRect(x: (bounds.width - size.width) / 2, y: (bounds.height - size.height) / 2,
+        bookRect = CGRect(x: (bounds.width - size.width) / 2, y: available.minY + (available.height - size.height) / 2,
                           width: size.width, height: size.height).integral
         spineX = twoUp ? bookRect.midX : bookRect.minX
 

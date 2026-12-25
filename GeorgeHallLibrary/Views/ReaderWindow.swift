@@ -186,7 +186,6 @@ struct ReaderWindow: View {
             .task { await autoHideControls() }
             .onChange(of: spread) { _, value in state.setSpread(value) }
             .onChange(of: turnStyle) { _, value in state.setStyle(value) }
-            .onChange(of: state.page) { _, _ in showControls() }
             .onChange(of: model.network.isOnline) { _, online in
                 if online { copilot?.reconnectIfNeeded() }
             }
@@ -263,7 +262,7 @@ struct ReaderWindow: View {
     private func autoHideControls() async {
         while !Task.isCancelled {
             try? await Task.sleep(for: .seconds(1))
-            if controlsVisible, Date().timeIntervalSince(lastActivity) > 3 {
+            if controlsVisible, Date().timeIntervalSince(lastActivity) > 2.5 {
                 withAnimation(.easeInOut(duration: 0.4)) { controlsVisible = false }
             }
         }
@@ -368,12 +367,12 @@ private struct ReaderControls: View {
         .overlay(alignment: .bottom) {
             if state.total > 0 {
                 Text("\(state.page) / \(state.total)")
-                    .font(.system(size: 15, weight: .semibold, design: .rounded))
+                    .font(.system(size: 12, weight: .semibold, design: .rounded))
                     .monospacedDigit()
-                    .padding(.horizontal, 16)
-                    .padding(.vertical, 8)
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 4)
                     .background(.ultraThinMaterial, in: Capsule())
-                    .padding(.bottom, 18)
+                    .padding(.bottom, 6)
                     .allowsHitTesting(false)
             }
         }
