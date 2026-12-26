@@ -353,7 +353,7 @@ struct LookTopArt: View {
                 break
             }
         }
-        .clipped()
+        // Not clipped: the hills run on down behind the first section. Nothing reaches the sidebar.
         .accessibilityHidden(true)
     }
 
