@@ -75,6 +75,8 @@ struct Sample: View {
 @main
 struct Preview {
     @MainActor static func main() throws {
+        _ = NSApplication.shared
+        print("styles", Look.allCases.map { $0.style.covers.count })
         let args = CommandLine.arguments
         let fonts = URL(fileURLWithPath: args[1])
         let out = URL(fileURLWithPath: args[2])
@@ -88,7 +90,7 @@ struct Preview {
             let data = NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:])!
             try data.write(to: out.appendingPathComponent(name + ".png"))
         }
-        for look in Look.allCases { try save(Sample(look: look), look.rawValue.lowercased()) }
+        for look in Look.allCases { print("render", look.label); try save(Sample(look: look), look.rawValue.lowercased()) }
         let swatches = LazyVGrid(columns: Array(repeating: GridItem(.fixed(190), spacing: 14), count: 4), spacing: 14) {
             ForEach(Look.allCases) { look in LookSwatch(look: look, on: look == .playground) {} }
         }

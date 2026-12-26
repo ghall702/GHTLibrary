@@ -58,9 +58,10 @@ jobs:
         continue-on-error: true
         run: |
           cd GeorgeHallLibrary/Look
-          swiftc -O -parse-as-library -target x86_64-apple-macos14.0 Look.swift LookFonts.swift SVGPath.swift LookArt.swift LookViews.swift \
+          swiftc -g -Onone -parse-as-library -target x86_64-apple-macos14.0 Look.swift LookFonts.swift SVGPath.swift LookArt.swift LookViews.swift \
             ../../Tools/LookPreview/main.swift -o /tmp/lookpreview
-          /tmp/lookpreview ../Resources/Fonts "$GITHUB_WORKSPACE/look-previews"
+          /tmp/lookpreview ../Resources/Fonts "$GITHUB_WORKSPACE/look-previews" || \
+            lldb --batch -o run -o "bt 25" -- /tmp/lookpreview ../Resources/Fonts "$GITHUB_WORKSPACE/look-previews"
 
       - name: Upload look previews
         if: always()
