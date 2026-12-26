@@ -7,29 +7,48 @@ extension Color {
 }
 
 /// A book cover from memory: the small public thumbnail, or the full-size
-/// cover via a five-minute link. Falls back to a titled placeholder.
+/// cover via a five-minute link. Without one, artwork for its subject in the look's colours.
 struct CoverView: View {
     @Environment(AppModel.self) private var model
+    @Environment(\.look) private var look
     let bookID: String
     let title: String
     let thumbURL: URL?
     var fullSize = false
+    var shelves: [String] = []
 
     @State private var image: NSImage?
 
     var body: some View {
+        let s = look.style
+        let shape = RoundedRectangle(cornerRadius: s.coverCorner, style: .continuous)
         ZStack {
             if let image {
                 Image(nsImage: image)
                     .resizable()
                     .aspectRatio(contentMode: .fill)
             } else {
-                placeholder
+                LookCoverArt(look: look, key: bookID, title: title, shelves: shelves)
             }
         }
         .aspectRatio(2 / 3, contentMode: .fit)
-        .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
-        .shadow(color: .black.opacity(0.18), radius: 4, y: 2)
+        .clipShape(shape)
+        .overlay {
+            switch look {
+            case .comic: GeometryReader { g in shape.strokeBorder(color("#141414"), lineWidth: g.size.width < 72 ? 2 : 3) }
+            case .story, .scrapbook: GeometryReader { g in shape.strokeBorder(.white, lineWidth: g.size.width < 72 ? 2 : 4) }
+            case .arcade: shape.strokeBorder(s.ink(for: bookID).a.opacity(0.8), lineWidth: 2)
+            case .stacks:
+                LinearGradient(stops: [.init(color: .black.opacity(0.35), location: 0), .init(color: .clear, location: 0.07)],
+                               startPoint: .leading, endPoint: .trailing).clipShape(shape)
+            default: EmptyView()
+            }
+        }
+        .background {
+            if look == .comic { color("#141414").offset(x: 4, y: 4) }
+        }
+        .shadow(color: .black.opacity(look == .comic || look == .playground || look == .cover || look == .arcade ? 0 : look == .stacks || look == .paper ? 0.3 : 0.18),
+                radius: look == .stacks || look == .paper ? 8 : 4, y: 2)
         .task(id: bookID) {
             if fullSize, model.network.isOnline,
                let full = await ImageLoader.shared.fullCover(bookID: bookID, api: model.api) {
@@ -40,30 +59,41 @@ struct CoverView: View {
         }
         .accessibilityLabel(Text("Cover of \(title)"))
     }
+}
 
-    private var placeholder: some View {
-        ZStack {
-            LinearGradient(colors: [.brandNavy, .brandNavy.opacity(0.75)], startPoint: .top, endPoint: .bottom)
-            VStack(spacing: 8) {
-                Rectangle().fill(Color.brandGold).frame(width: 28, height: 2)
-                Text(title)
-                    .font(.system(size: 13, weight: .semibold, design: .serif))
-                    .foregroundStyle(.white)
-                    .multilineTextAlignment(.center)
-                    .lineLimit(5)
-                    .padding(.horizontal, 10)
-                Rectangle().fill(Color.brandGold).frame(width: 28, height: 2)
-            }
+/// Tilts a cover and tapes it down, where the look calls for it.
+struct LookTileCover<Content: View>: View {
+    @Environment(\.look) private var look
+    var index = 0
+    @ViewBuilder let content: Content
+
+    var body: some View {
+        let tilt: Double = switch look {
+        case .scrapbook: [-2, 2.4, 1.6, -2.4][index % 4]
+        case .paper: [-1.4, 1.2, 0.8, -1][index % 4]
+        default: 0
         }
+        content
+            .rotationEffect(.degrees(tilt))
+            .overlay(alignment: .top) {
+                if look == .scrapbook {
+                    Tape(color: ["#7FD1AE", "#FFD166", "#4F86F7", "#FF8FA3"].map(color)[index % 4],
+                         degrees: index % 2 == 0 ? 4 : -6)
+                        .offset(y: -8)
+                }
+            }
     }
 }
 
 /// Shown on books kept on this Mac.
 struct OfflineBadge: View {
+    @Environment(\.look) private var look
+
     var body: some View {
         Image(systemName: "arrow.down.circle.fill")
             .symbolRenderingMode(.palette)
-            .foregroundStyle(.white, Color.accentColor)
+            .foregroundStyle(look.style.barPick == nil ? look.style.page : look.style.onBarPick,
+                             look.style.barPick ?? look.style.accent)
             .font(.system(size: 18))
             .help("Kept on this Mac")
             .accessibilityLabel("Kept on this Mac")
@@ -110,12 +140,13 @@ struct WindowAccessor: NSViewRepresentable {
 }
 
 struct SectionHeader: View {
+    @Environment(\.look) private var look
     let title: String
     var trailing: AnyView?
 
     var body: some View {
         HStack(alignment: .firstTextBaseline) {
-            Text(title).font(.title2.weight(.semibold))
+            LookTitle(text: title, size: 22)
             Spacer()
             trailing
         }

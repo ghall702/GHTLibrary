@@ -3,13 +3,12 @@ import SwiftUI
 struct HomeView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.openWindow) private var openWindow
+    @Environment(\.look) private var look
     let onSelect: (SidebarItem) -> Void
 
     private var greeting: String {
         let hour = Calendar.current.component(.hour, from: Date())
-        let part = hour < 12 ? "Good morning" : hour < 18 ? "Good afternoon" : "Good evening"
-        if let name = model.me?.firstName, !name.isEmpty { return "\(part), \(name)" }
-        return part
+        return look.greeting(name: model.me?.firstName ?? "", hour: hour)
     }
 
     private var sentToYou: [InboxItem] {
@@ -23,60 +22,86 @@ struct HomeView: View {
     }
 
     var body: some View {
+        let s = look.style
         ScrollView {
             VStack(alignment: .leading, spacing: 32) {
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(greeting)
-                        .font(.system(size: 30, weight: .semibold, design: .serif))
-                    Text(Date().formatted(date: .complete, time: .omitted))
-                        .foregroundStyle(.secondary)
-                }
+                header
 
                 if !model.network.isOnline {
-                    Label("You're offline. Books kept on this Mac are still available.", systemImage: "wifi.slash")
-                        .padding(10)
-                        .background(.quaternary, in: RoundedRectangle(cornerRadius: 8))
+                    LookCard {
+                        Label("You're offline. Books kept on this Mac are still available.", systemImage: "wifi.slash")
+                            .font(look.body(13, weight: 500))
+                            .padding(12)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                    .padding(.horizontal, 28)
                 }
 
-                continueReading
-                sentSection
-                recentSection
+                Group {
+                    continueReading
+                    sentSection
+                    recentSection
+                }
+                .padding(.horizontal, 28)
             }
-            .padding(28)
+            .padding(.bottom, 28)
             .frame(maxWidth: .infinity, alignment: .leading)
+            .foregroundStyle(s.onPage)
         }
+        .scrollContentBackground(.hidden)
         .navigationTitle("Home")
+    }
+
+    private var header: some View {
+        let art = LookTopArt.height(look)
+        let ink = art > 0 ? LookTopArt.ink(look) : look.style.onPage
+        return VStack(alignment: .leading, spacing: 6) {
+            LookTitle(text: greeting, size: look == .cover ? 54 : look == .scrapbook ? 40 : 34, color: ink)
+            Text(Date().formatted(date: .complete, time: .omitted))
+                .font(look.body(13, weight: 500))
+                .foregroundStyle(ink.opacity(0.8))
+        }
+        .padding(.horizontal, 28)
+        .padding(.top, 28)
+        .padding(.bottom, art > 0 ? max(art - 120, 16) : 0)
+        .frame(maxWidth: .infinity, minHeight: art, alignment: .topLeading)
+        .background(alignment: .top) {
+            if art > 0 { LookTopArt(look: look) }
+        }
     }
 
     @ViewBuilder
     private var continueReading: some View {
         let recent = Array(model.progress.recent.prefix(10))
         if !recent.isEmpty {
-            VStack(alignment: .leading, spacing: 12) {
-                SectionHeader(title: "Continue Reading")
+            VStack(alignment: .leading, spacing: 14) {
+                LookHeading(title: look.style.carryOn)
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(alignment: .top, spacing: 18) {
-                        ForEach(recent) { item in
+                        ForEach(Array(recent.enumerated()), id: \.element.id) { index, item in
                             Button {
                                 BookOpener(model: model, openWindow: openWindow).open(item.bookID)
                             } label: {
-                                VStack(alignment: .leading, spacing: 6) {
-                                    CoverView(bookID: item.bookID, title: item.title, thumbURL: item.coverThumbURL)
-                                        .frame(width: 120)
-                                        .overlay(alignment: .topTrailing) {
-                                            if model.offline.isKept(item.bookID) { OfflineBadge().padding(4) }
-                                        }
-                                    Text(item.title).font(.callout.weight(.medium)).lineLimit(2)
-                                    ProgressView(value: item.fraction).frame(width: 120)
+                                VStack(alignment: .leading, spacing: 7) {
+                                    LookTileCover(index: index) {
+                                        CoverView(bookID: item.bookID, title: item.title, thumbURL: item.coverThumbURL)
+                                    }
+                                    .frame(width: 120)
+                                    .overlay(alignment: .topTrailing) {
+                                        if model.offline.isKept(item.bookID) { OfflineBadge().padding(4) }
+                                    }
+                                    Text(item.title).font(look.body(13, weight: 700)).lineLimit(2)
+                                    LookProgress(part: item.fraction).frame(width: 120)
                                     Text("Page \(item.page) of \(item.total)")
-                                        .font(.caption).foregroundStyle(.secondary)
+                                        .font(look.body(11)).opacity(0.75)
                                 }
                                 .frame(width: 120, alignment: .leading)
                             }
                             .buttonStyle(.plain)
                         }
                     }
-                    .padding(.vertical, 4)
+                    .padding(.vertical, 10)
+                    .padding(.horizontal, 4)
                 }
             }
         }
@@ -84,19 +109,27 @@ struct HomeView: View {
 
     @ViewBuilder
     private var sentSection: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            SectionHeader(title: "Sent to You", trailing: AnyView(
-                Button("See All") { onSelect(.inbox) }.buttonStyle(.link)))
-            if sentToYou.isEmpty {
-                Text("When someone sends you a book, it will appear here.")
-                    .foregroundStyle(.secondary)
-            } else {
+        VStack(alignment: .leading, spacing: 14) {
+            LookHeading(title: look.style.sent, action: "See All") { onSelect(.inbox) }
+            LookCard(index: 1) {
                 VStack(spacing: 0) {
-                    ForEach(sentToYou) { item in
-                        InboxRow(item: item)
-                        Divider()
+                    if sentToYou.isEmpty {
+                        Text("When someone sends you a book, it will appear here.")
+                            .font(look.body(13))
+                            .foregroundStyle(look.style.onCardMuted)
+                            .padding(16)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                    } else {
+                        ForEach(Array(sentToYou.enumerated()), id: \.element.id) { index, item in
+                            InboxRow(item: item)
+                                .padding(.horizontal, 14)
+                            if index < sentToYou.count - 1 {
+                                look.style.onCard.opacity(0.12).frame(height: 1).padding(.horizontal, 14)
+                            }
+                        }
                     }
                 }
+                .padding(.vertical, 4)
             }
         }
     }
@@ -104,17 +137,41 @@ struct HomeView: View {
     @ViewBuilder
     private var recentSection: some View {
         if !recentlyAdded.isEmpty {
-            VStack(alignment: .leading, spacing: 12) {
-                SectionHeader(title: "New in the Library", trailing: AnyView(
-                    Button("All Books") { onSelect(.allBooks) }.buttonStyle(.link)))
-                LazyVGrid(columns: [GridItem(.adaptive(minimum: 130, maximum: 170), spacing: 20)], alignment: .leading, spacing: 22) {
-                    ForEach(recentlyAdded) { book in
-                        NavigationLink(value: BookRoute(id: book.id)) {
-                            BookCard(book: book)
+            VStack(alignment: .leading, spacing: 14) {
+                LookHeading(title: look.style.newest, action: "All Books") { onSelect(.allBooks) }
+                if look == .stacks {
+                    ShelfRows(books: recentlyAdded)
+                } else {
+                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 130, maximum: 170), spacing: 20)], alignment: .leading, spacing: 22) {
+                        ForEach(Array(recentlyAdded.enumerated()), id: \.element.id) { index, book in
+                            NavigationLink(value: BookRoute(id: book.id)) {
+                                BookCard(book: book, index: index)
+                            }
+                            .buttonStyle(.plain)
                         }
-                        .buttonStyle(.plain)
                     }
                 }
+            }
+        }
+    }
+}
+
+/// Books standing on wooden shelves, for The Stacks.
+private struct ShelfRows: View {
+    let books: [Book]
+
+    var body: some View {
+        LazyVGrid(columns: [GridItem(.adaptive(minimum: 130, maximum: 170), spacing: 20)], alignment: .leading, spacing: 0) {
+            ForEach(Array(books.enumerated()), id: \.element.id) { index, book in
+                VStack(spacing: 0) {
+                    NavigationLink(value: BookRoute(id: book.id)) {
+                        BookCard(book: book, index: index)
+                    }
+                    .buttonStyle(.plain)
+                    .padding(.horizontal, 6)
+                    Plank().padding(.horizontal, -10)
+                }
+                .padding(.bottom, 18)
             }
         }
     }

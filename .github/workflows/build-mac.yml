@@ -43,6 +43,10 @@ jobs:
           app="build/Release/George Hall Library.app"
           test -f "$app/Contents/Resources/page-turn-v2.mp3" && echo "Page-turn sound bundled"
           xcrun assetutil --info "$app/Contents/Resources/Assets.car" | grep -q CopilotLogo && echo "Copilot logo bundled"
+          for f in baloo bangers bricolage caveat dmserif figtree outfit playfair sora unbounded; do
+            test -f "$app/Contents/Resources/LookFont-$f.ttf" || { echo "Missing look font $f"; exit 1; }
+          done
+          echo "Look fonts bundled"
           lipo -archs "$app/Contents/MacOS/George Hall Library"
           # Copilot is only ever called Copilot: no AI provider or model names in the app.
           if strings -a "$app/Contents/MacOS/George Hall Library" | grep -iE "openai|anthropic|gemini|chatgpt|gpt-[0-9]|claude|mistral"; then

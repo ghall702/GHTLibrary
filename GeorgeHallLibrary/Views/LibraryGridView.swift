@@ -3,7 +3,9 @@ import SwiftUI
 struct LibraryGridView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.openWindow) private var openWindow
+    @Environment(\.look) private var look
     let title: String
+    var heading: String?
     let books: [Book]
     let onSend: (Book) -> Void
 
@@ -36,18 +38,28 @@ struct LibraryGridView: View {
                 emptyState
             } else {
                 ScrollView {
-                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 140, maximum: 180), spacing: 22)],
-                              alignment: .leading, spacing: 26) {
-                        ForEach(list) { book in
-                            NavigationLink(value: BookRoute(id: book.id)) {
-                                BookCard(book: book)
+                    VStack(alignment: .leading, spacing: 20) {
+                        VStack(alignment: .leading, spacing: 4) {
+                            LookTitle(text: heading ?? title, size: 32,
+                                      color: look == .comic ? color("#FFE03A") : nil)
+                            Text("\(list.count) \(list.count == 1 ? "book" : "books")")
+                                .font(look.body(13, weight: 500))
+                                .foregroundStyle(look == .comic ? color("#141414") : look.style.onPage.opacity(0.75))
+                        }
+                        LazyVGrid(columns: [GridItem(.adaptive(minimum: 140, maximum: 180), spacing: 22)],
+                                  alignment: .leading, spacing: 26) {
+                            ForEach(Array(list.enumerated()), id: \.element.id) { index, book in
+                                NavigationLink(value: BookRoute(id: book.id)) {
+                                    BookCard(book: book, index: index)
+                                }
+                                .buttonStyle(.plain)
+                                .contextMenu { menu(for: book) }
                             }
-                            .buttonStyle(.plain)
-                            .contextMenu { menu(for: book) }
                         }
                     }
                     .padding(24)
                 }
+                .scrollContentBackground(.hidden)
             }
         }
         .navigationTitle(title)
@@ -97,11 +109,18 @@ struct LibraryGridView: View {
 
 struct BookCard: View {
     @Environment(AppModel.self) private var model
+    @Environment(\.look) private var look
     let book: Book
+    var index = 0
 
     var body: some View {
+        let s = look.style
+        let onPage = look == .comic ? color("#141414") : s.onPage
         VStack(alignment: .leading, spacing: 6) {
-            CoverView(bookID: book.id, title: book.title, thumbURL: book.coverThumbURL)
+            LookTileCover(index: index) {
+                CoverView(bookID: book.id, title: book.title, thumbURL: book.coverThumbURL,
+                          shelves: book.shelves.map(\.name))
+            }
                 .overlay(alignment: .topTrailing) {
                     if model.offline.inProgress.contains(book.id) {
                         ProgressView().controlSize(.small).padding(6)
@@ -110,12 +129,13 @@ struct BookCard: View {
                     }
                 }
             Text(book.title)
-                .font(.callout.weight(.medium))
+                .font(look.body(13, weight: 700))
+                .foregroundStyle(onPage)
                 .lineLimit(2)
             if !book.authors.isEmpty {
                 Text(book.authorLine)
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .font(look.body(11.5))
+                    .foregroundStyle(onPage.opacity(0.72))
                     .lineLimit(1)
             }
         }

@@ -3,6 +3,7 @@ import SwiftUI
 struct BookDetailView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.openWindow) private var openWindow
+    @Environment(\.look) private var look
     let bookID: String
     let onSend: (Book) -> Void
 
@@ -37,27 +38,28 @@ struct BookDetailView: View {
     private func content(_ book: Book) -> some View {
         ScrollView {
             HStack(alignment: .top, spacing: 32) {
-                CoverView(bookID: book.id, title: book.title, thumbURL: book.coverThumbURL, fullSize: true)
+                CoverView(bookID: book.id, title: book.title, thumbURL: book.coverThumbURL, fullSize: true,
+                          shelves: book.shelves.map(\.name))
                     .frame(width: 240)
 
                 VStack(alignment: .leading, spacing: 14) {
                     if let series = book.series, !series.isEmpty {
                         Text(series.uppercased())
-                            .font(.caption.weight(.semibold))
-                            .foregroundStyle(Color.brandGold)
+                            .font(look.body(11.5, weight: 800))
+                            .tracking(1)
+                            .foregroundStyle(look.style.lightPage == false ? look.style.accent : look.style.primary)
                     }
-                    Text(book.title)
-                        .font(.system(size: 28, weight: .semibold, design: .serif))
+                    LookTitle(text: book.title, size: 30, color: look == .comic ? color("#141414") : nil)
                         .textSelection(.enabled)
                     if !book.authors.isEmpty {
-                        Text(book.authorLine).font(.title3).foregroundStyle(.secondary)
+                        Text(book.authorLine).font(look.body(16, weight: 500)).opacity(0.8)
                     }
 
                     actions(book)
 
                     if let summary = book.summary, !summary.isEmpty {
                         Text(summary)
-                            .font(.body)
+                            .font(look.body(14))
                             .lineSpacing(3)
                             .frame(maxWidth: 620, alignment: .leading)
                     }
@@ -66,8 +68,10 @@ struct BookDetailView: View {
                 }
                 Spacer(minLength: 0)
             }
+            .foregroundStyle(look == .comic ? color("#141414") : look.style.onPage)
             .padding(32)
         }
+        .scrollContentBackground(.hidden)
     }
 
     @ViewBuilder
@@ -79,8 +83,7 @@ struct BookDetailView: View {
                 } label: {
                     Label(readLabel(book), systemImage: "book")
                 }
-                .buttonStyle(.borderedProminent)
-                .controlSize(.large)
+                .buttonStyle(LookButtonStyle())
                 .disabled(!model.network.isOnline && !model.offline.isKept(book.id))
 
                 offlineButton(book)
@@ -88,8 +91,7 @@ struct BookDetailView: View {
                 Link(destination: book.webURL) {
                     Label("Open on the Library Website", systemImage: "safari")
                 }
-                .buttonStyle(.borderedProminent)
-                .controlSize(.large)
+                .buttonStyle(LookButtonStyle())
             }
 
             if model.canSendBooks {
@@ -98,7 +100,7 @@ struct BookDetailView: View {
                 } label: {
                     Label("Send Book", systemImage: "paperplane")
                 }
-                .controlSize(.large)
+                .buttonStyle(LookButtonStyle(loud: false))
             }
         }
         .padding(.vertical, 4)
@@ -112,7 +114,7 @@ struct BookDetailView: View {
         if let progress = model.progress.entries[book.id], progress.page > 1 {
             return "Continue Reading (page \(progress.page))"
         }
-        return "Read"
+        return look.style.start
     }
 
     @ViewBuilder
@@ -138,7 +140,7 @@ struct BookDetailView: View {
             } label: {
                 Label("Keep Offline", systemImage: "arrow.down.circle")
             }
-            .controlSize(.large)
+            .buttonStyle(LookButtonStyle(loud: false))
             .disabled(!model.network.isOnline)
             .help("Keep an encrypted copy on this Mac for 30 days")
         }
@@ -152,7 +154,7 @@ struct BookDetailView: View {
             if let added = book.createdAt { row("Added", added.formatted(date: .long, time: .omitted)) }
             if !book.shelves.isEmpty { row("Shelves", book.shelves.map(\.name).joined(separator: ", ")) }
         }
-        .font(.callout)
+        .font(look.body(13))
         .padding(.top, 8)
     }
 

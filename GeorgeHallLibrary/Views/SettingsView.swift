@@ -20,6 +20,18 @@ struct SettingsView: View {
                     Text("Not signed in.").foregroundStyle(.secondary)
                 }
             }
+            Section("Look") {
+                Picker("Look", selection: Binding(
+                    get: { LookStore.shared.shown },
+                    set: { LookStore.shared.pick($0, personID: model.me?.id) })) {
+                    ForEach(Look.allCases) { look in
+                        Text(look.label).tag(look)
+                    }
+                }
+                Text(LookStore.shared.shown.blurb + ". To see them all side by side, choose Change Look… from the account menu at the bottom of the sidebar.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
             Section("Reading") {
                 Picker("Page animation", selection: $turnStyle) {
                     ForEach(PageTurnStyle.allCases) { Text($0.label).tag($0) }

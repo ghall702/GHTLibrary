@@ -2,6 +2,7 @@ import SwiftUI
 
 struct InboxView: View {
     @Environment(AppModel.self) private var model
+    @Environment(\.look) private var look
 
     var body: some View {
         Group {
@@ -13,12 +14,21 @@ struct InboxView: View {
                                            description: Text("Books sent to you will appear here."))
                 }
             } else {
-                List {
-                    ForEach(model.inbox.items) { item in
-                        InboxRow(item: item)
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 14) {
+                        LookTitle(text: look.style.sent, size: 32, color: look == .comic ? color("#FFE03A") : nil)
+                            .padding(.bottom, 6)
+                        ForEach(Array(model.inbox.items.enumerated()), id: \.element.id) { index, item in
+                            LookCard(index: index) {
+                                InboxRow(item: item).padding(.horizontal, 14)
+                            }
+                        }
                     }
+                    .frame(maxWidth: 760, alignment: .leading)
+                    .padding(24)
+                    .frame(maxWidth: .infinity, alignment: .leading)
                 }
-                .listStyle(.inset)
+                .scrollContentBackground(.hidden)
             }
         }
         .navigationTitle("Sent to You")
@@ -37,6 +47,7 @@ struct InboxView: View {
 struct InboxRow: View {
     @Environment(AppModel.self) private var model
     @Environment(\.openWindow) private var openWindow
+    @Environment(\.look) private var look
     let item: InboxItem
 
     private var bookRef: String? { item.bookID ?? item.slug }
@@ -50,7 +61,7 @@ struct InboxRow: View {
         } label: {
             HStack(alignment: .top, spacing: 12) {
                 Circle()
-                    .fill(item.isRead ? Color.clear : Color.accentColor)
+                    .fill(item.isRead ? Color.clear : look.style.accent)
                     .frame(width: 8, height: 8)
                     .padding(.top, 6)
                 if let bookRef {
@@ -60,17 +71,17 @@ struct InboxRow: View {
                 }
                 VStack(alignment: .leading, spacing: 3) {
                     Text(item.bookTitle ?? item.title)
-                        .font(.body.weight(item.isRead ? .regular : .semibold))
+                        .font(look.body(14, weight: item.isRead ? 500 : 700))
                     if let sender = item.senderName, !sender.isEmpty {
-                        Text("From \(sender)").font(.callout).foregroundStyle(.secondary)
+                        Text("From \(sender)").font(look.body(12.5)).foregroundStyle(look.style.onCardMuted)
                     }
                     if let body = item.body, !body.isEmpty {
-                        Text(body).font(.callout).lineLimit(3)
+                        Text(body).font(look.body(12.5)).lineLimit(3)
                     }
                 }
                 Spacer()
                 if let date = item.createdAt {
-                    Text(date.relativeDescription).font(.caption).foregroundStyle(.secondary)
+                    Text(date.relativeDescription).font(look.body(11)).foregroundStyle(look.style.onCardMuted)
                 }
             }
             .padding(.vertical, 8)
