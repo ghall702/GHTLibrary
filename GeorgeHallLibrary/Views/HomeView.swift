@@ -59,7 +59,7 @@ struct HomeView: View {
             LookTitle(text: greeting, size: look == .cover ? 54 : look == .scrapbook ? 40 : 34, color: ink)
             Text(Date().formatted(date: .complete, time: .omitted))
                 .font(look.body(13, weight: 500))
-                .foregroundStyle(ink.opacity(0.8))
+                .foregroundStyle(art > 0 ? LookTopArt.subInk(look) : ink.opacity(0.8))
         }
         .padding(.horizontal, 28)
         .padding(.top, 28)

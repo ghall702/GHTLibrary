@@ -33,7 +33,7 @@ struct Sample: View {
                         LookTitle(text: look.greeting(name: "George", hour: 10), size: look == .cover ? 54 : 34,
                                   color: LookTopArt.height(look) > 0 ? LookTopArt.ink(look) : nil)
                         Text("Saturday, 26 December 2026").font(look.body(13, weight: 500))
-                            .foregroundStyle((LookTopArt.height(look) > 0 ? LookTopArt.ink(look) : s.onPage).opacity(0.8))
+                            .foregroundStyle(LookTopArt.height(look) > 0 ? LookTopArt.subInk(look) : s.onPage.opacity(0.8))
                     }
                     .padding(.horizontal, 28).padding(.top, 28)
                     .padding(.bottom, max(LookTopArt.height(look) - 120, 16))

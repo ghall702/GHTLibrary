@@ -274,6 +274,7 @@ struct LookBackdrop: View {
         Canvas(opaque: true, rendersAsynchronously: false) { g, size in
             Self.draw(g, size: size, look: look, tab: tab)
         }
+        .clipped()
         .ignoresSafeArea()
         .accessibilityHidden(true)
     }
@@ -325,7 +326,7 @@ struct LookTopArt: View {
                 g.fill(Path(CGRect(origin: .zero, size: size)), with: .linearGradient(
                     Gradient(colors: [color("#FFB88A"), color("#FFDDA6")]), startPoint: .zero, endPoint: CGPoint(x: 0, y: h * 0.75)))
                 g.fill(Path(ellipseIn: CGRect(x: w * 0.8 - 44, y: 78, width: 88, height: 88)), with: .color(color("#FFF4D6")))
-                g.cloud(x: 34, y: 92, scale: 0.8); g.cloud(x: w * 0.62, y: 128, scale: 0.6)
+                g.cloud(x: w * 0.5, y: 150, scale: 0.8); g.cloud(x: w * 0.66, y: 112, scale: 0.6)
                 g.shape("M0 30Q80-30 180 26T360 0V400H0Z", color("#B9E5C4"), x: 0, y: h - 110, scale: w / 360)
                 g.tree(x: w * 0.1, y: h - 80, scale: 0.8, color: color("#2E8B6B"))
                 g.tree(x: w * 0.92, y: h - 90, scale: 0.9, color: color("#2E8B6B"))
@@ -352,7 +353,13 @@ struct LookTopArt: View {
                 break
             }
         }
+        .clipped()
         .accessibilityHidden(true)
+    }
+
+    /// The colour of the date under the greeting.
+    static func subInk(_ look: Look) -> Color {
+        look == .comic ? .white : ink(look).opacity(0.8)
     }
 
     /// The colour of the greeting over this art.
