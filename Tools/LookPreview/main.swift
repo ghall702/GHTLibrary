@@ -83,12 +83,18 @@ struct Preview {
         let urls = try FileManager.default.contentsOfDirectory(at: fonts, includingPropertiesForKeys: nil).filter { $0.pathExtension == "ttf" }
         LookFonts.register(urls: urls)
         try FileManager.default.createDirectory(at: out, withIntermediateDirectories: true)
+        // The CI machine has no GPU, so draw through AppKit rather than ImageRenderer.
         func save(_ view: some View, _ name: String) throws {
-            let r = ImageRenderer(content: view)
-            r.scale = 1
-            guard let image = r.cgImage else { print("no image for \(name)"); return }
-            let data = NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:])!
-            try data.write(to: out.appendingPathComponent(name + ".png"))
+            let host = NSHostingView(rootView: view)
+            let size = host.fittingSize
+            let window = NSWindow(contentRect: CGRect(origin: .zero, size: size), styleMask: [.borderless], backing: .buffered, defer: false)
+            window.contentView = host
+            host.frame = CGRect(origin: .zero, size: size)
+            host.layoutSubtreeIfNeeded()
+            RunLoop.main.run(until: Date().addingTimeInterval(0.3))
+            guard let rep = host.bitmapImageRepForCachingDisplay(in: host.bounds) else { print("no image for \(name)"); return }
+            host.cacheDisplay(in: host.bounds, to: rep)
+            try rep.representation(using: .png, properties: [:])!.write(to: out.appendingPathComponent(name + ".png"))
         }
         for look in Look.allCases { print("render", look.label); try save(Sample(look: look), look.rawValue.lowercased()) }
         let swatches = LazyVGrid(columns: Array(repeating: GridItem(.fixed(190), spacing: 14), count: 4), spacing: 14) {
