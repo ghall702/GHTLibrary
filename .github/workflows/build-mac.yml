@@ -54,6 +54,22 @@ jobs:
           fi
           echo "No AI provider names found"
 
+      - name: Render the looks
+        continue-on-error: true
+        run: |
+          cd GeorgeHallLibrary/Look
+          swiftc -O -parse-as-library -target x86_64-apple-macos14.0 Look.swift LookFonts.swift SVGPath.swift LookArt.swift LookViews.swift \
+            ../../Tools/LookPreview/main.swift -o /tmp/lookpreview
+          /tmp/lookpreview ../Resources/Fonts "$GITHUB_WORKSPACE/look-previews"
+
+      - name: Upload look previews
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: look-previews
+          path: look-previews
+          if-no-files-found: ignore
+
       - name: Make installer (drag to Applications)
         run: |
           mkdir -p dmg

@@ -16,6 +16,11 @@ enum LookFonts {
 
     static func register() { _ = registered }
 
+    /// For tools that run outside the app bundle.
+    static func register(urls: [URL]) {
+        CTFontManagerRegisterFontURLs(urls as CFArray, .process, true, nil)
+    }
+
     private static let cache = FontCache()
 
     static func family(_ face: LookFace) -> String? {
