@@ -1,0 +1,27 @@
+name: Look previews
+
+# Draws a picture of every look, to check them without a Mac. Needs a runner with a GPU.
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "GeorgeHallLibrary/Look/**"
+      - "Tools/LookPreview/**"
+      - ".github/workflows/look-previews.yml"
+
+jobs:
+  render:
+    runs-on: macos-15
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Render the looks
+        run: |
+          cd GeorgeHallLibrary/Look
+          swiftc -O -parse-as-library Look.swift LookFonts.swift SVGPath.swift LookArt.swift LookViews.swift \
+            ../../Tools/LookPreview/main.swift -o /tmp/lookpreview
+          /tmp/lookpreview ../Resources/Fonts "$GITHUB_WORKSPACE/look-previews"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: look-previews
+          path: look-previews
