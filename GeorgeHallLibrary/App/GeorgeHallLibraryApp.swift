@@ -96,6 +96,7 @@ struct RootView: View {
             phaseView
         }
         .environment(\.look, look)
+        .background(WindowAccessor { ReaderTabs.prepareLibrary($0) })
         .preferredColorScheme(look.style.colorScheme)
         .tint(look.style.lightPage == false ? look.style.accent : look.style.primary)
         .onChange(of: model.me?.id, initial: true) { _, id in

@@ -17,6 +17,8 @@ final class ReaderState {
 
     private(set) var status: Status = .idle
     private(set) var page = 0
+    /// 1 single page, 2 two pages, 3 two pages with the cover alone.
+    private(set) var spread = 1
     private(set) var total = 0
     private(set) var title = ""
     private(set) var bookUUID = ""
@@ -45,7 +47,14 @@ final class ReaderState {
         bookUUID = info.id
 
         do {
+            async let recommended = model.recommendedLayout(bookID)
             let (data, declared) = try await model.loadBookData(bookID)
+            // The reader's own choice for this book wins, then the library's recommendation,
+            // then the layout last used.
+            let chosen = UserDefaults.standard.object(forKey: Self.layoutKey(info.id)) as? Int
+            var spread = spread
+            if let chosen { spread = chosen } else if let layout = await recommended { spread = layout.spread }
+            self.spread = spread
             let format = declared != .unknown ? declared : Self.sniff(data)
             let saved = model.progress.entries[info.id]
             let session = model.makeSession(for: bookID)
@@ -96,6 +105,15 @@ final class ReaderState {
     func next() { surface?.turn(.forward) }
     func previous() { surface?.turn(.backward) }
 
+    private static func layoutKey(_ bookID: String) -> String { "reader.layout.\(bookID)" }
+
+    /// The reader picked a layout for this book: use it now and next time.
+    func chooseSpread(_ value: Int) {
+        spread = value
+        if !bookUUID.isEmpty { UserDefaults.standard.set(value, forKey: Self.layoutKey(bookUUID)) }
+        setSpread(value)
+    }
+
     func setSpread(_ value: Int) {
         surface?.setSpread(value)
     }
@@ -126,6 +144,7 @@ final class ReaderState {
     func attach(_ window: NSWindow) {
         guard self.window !== window else { return }
         self.window = window
+        ReaderTabs.adopt(window)
         let center = NotificationCenter.default
         observers.forEach { center.removeObserver($0) }
         observers = []
@@ -184,7 +203,6 @@ struct ReaderWindow: View {
                 }
             }
             .task { await autoHideControls() }
-            .onChange(of: spread) { _, value in state.setSpread(value) }
             .onChange(of: turnStyle) { _, value in state.setStyle(value) }
             .onChange(of: model.network.isOnline) { _, online in
                 if online { copilot?.reconnectIfNeeded() }
@@ -314,7 +332,7 @@ struct ReaderWindow: View {
             .accessibilityLabel("Ask Copilot")
             .disabled(!state.isReady)
 
-            Picker("Layout", selection: $spread) {
+            Picker("Layout", selection: Binding(get: { state.spread }, set: { state.chooseSpread($0); spread = $0 })) {
                 Label("Single Page", systemImage: "rectangle.portrait").tag(1)
                 Label("Two Pages", systemImage: "book").tag(2)
                 Label("Two Pages, Cover Alone", systemImage: "book.closed").tag(3)

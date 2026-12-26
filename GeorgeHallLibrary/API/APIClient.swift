@@ -113,6 +113,12 @@ extension APIClient {
         try await send("GET", "books/\(Self.segment(idOrSlug))", as: LenientObject<Book>.self).value
     }
 
+    /// The best page layout for a book. The library works it out with Copilot the first time
+    /// it is asked, then remembers it for everyone.
+    func pageLayout(_ idOrSlug: String) async throws -> PageLayout? {
+        try await send("POST", "books/\(Self.segment(idOrSlug))/layout", as: PageLayoutResponse.self).layout
+    }
+
     func fileGrant(_ idOrSlug: String) async throws -> FileGrant {
         try await send("POST", "books/\(Self.segment(idOrSlug))/file", as: FileGrant.self)
     }

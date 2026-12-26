@@ -6,6 +6,7 @@ struct SettingsView: View {
     @AppStorage("reader.turnStyle") private var turnStyle: PageTurnStyle = .turn
     @AppStorage(PageTurnSound.preferenceKey) private var sound = "on"
     @AppStorage("updates.automatic") private var automaticUpdates = true
+    @AppStorage(ReaderTabs.preferenceKey) private var openIn = "tabs"
     @Environment(UpdateChecker.self) private var updates
 
     var body: some View {
@@ -33,6 +34,10 @@ struct SettingsView: View {
                     .foregroundStyle(.secondary)
             }
             Section("Reading") {
+                Picker("Open books in", selection: $openIn) {
+                    Text("New tabs").tag("tabs")
+                    Text("New windows").tag("windows")
+                }
                 Picker("Page animation", selection: $turnStyle) {
                     ForEach(PageTurnStyle.allCases) { Text($0.label).tag($0) }
                 }

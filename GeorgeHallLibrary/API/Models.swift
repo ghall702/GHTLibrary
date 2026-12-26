@@ -100,9 +100,12 @@ struct Book: Codable, Hashable, Identifiable, Sendable {
     let series: String?
     let shelves: [Shelf]
     let permalink: URL?
+    /// How the pages are best laid out, as the library decided with Copilot. nil until it has.
+    let pageLayout: PageLayout?
 
     enum CodingKeys: String, CodingKey {
         case id, slug, title, authors, summary, format, isbn, series, shelves, permalink
+        case pageLayout = "page_layout"
         case coverThumbURL = "cover_thumb_url"
         case pageCount = "page_count"
         case createdAt = "created_at"
@@ -129,6 +132,7 @@ struct Book: Codable, Hashable, Identifiable, Sendable {
         series = (try? c.decodeIfPresent(LenientName.self, forKey: .series))?.value
         shelves = (try? c.decodeIfPresent([Shelf].self, forKey: .shelves)) ?? []
         permalink = c.lenientURL(.permalink)
+        pageLayout = (try? c.decodeIfPresent(String.self, forKey: .pageLayout)).flatMap(PageLayout.init(text:))
     }
 
     func encode(to encoder: Encoder) throws {
@@ -148,6 +152,7 @@ struct Book: Codable, Hashable, Identifiable, Sendable {
         try c.encodeIfPresent(series, forKey: .series)
         try c.encode(shelves, forKey: .shelves)
         try c.encodeIfPresent(permalink?.absoluteString, forKey: .permalink)
+        try c.encodeIfPresent(pageLayout?.rawValue, forKey: .pageLayout)
     }
 
     var authorLine: String { authors.joined(separator: ", ") }
@@ -357,5 +362,42 @@ struct TokenResponse: Decodable {
         accessToken = try c.decode(String.self, forKey: AnyKey("access_token"))
         refreshToken = try? c.decodeIfPresent(String.self, forKey: AnyKey("refresh_token"))
         expiresIn = c.flexibleIntIfPresent(AnyKey("expires_in"))
+    }
+}
+
+/// How a book's pages are best laid out: one at a time, in pairs from page 1, or in pairs from
+/// page 2 with the cover on its own.
+enum PageLayout: String, Sendable {
+    case single
+    case spreadFrom1 = "spread_from_1"
+    case spreadFrom2 = "spread_from_2"
+
+    init?(text: String) {
+        switch text.lowercased().replacingOccurrences(of: "-", with: "_") {
+        case "single", "single_page", "one": self = .single
+        case "spread_from_1", "spread", "double", "double_from_1", "spread_1": self = .spreadFrom1
+        case "spread_from_2", "spread_cover", "cover_alone", "double_from_2", "spread_2": self = .spreadFrom2
+        default: return nil
+        }
+    }
+
+    /// The reader's layout setting: 1 single, 2 two pages, 3 two pages with the cover alone.
+    var spread: Int {
+        switch self {
+        case .single: 1
+        case .spreadFrom1: 2
+        case .spreadFrom2: 3
+        }
+    }
+}
+
+struct PageLayoutResponse: Decodable {
+    let layout: PageLayout?
+
+    enum CodingKeys: String, CodingKey { case pageLayout = "page_layout" }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        layout = (try? c.decodeIfPresent(String.self, forKey: .pageLayout)).flatMap(PageLayout.init(text:))
     }
 }

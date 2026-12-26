@@ -22,17 +22,20 @@ struct CoverView: View {
     var body: some View {
         let s = look.style
         let shape = RoundedRectangle(cornerRadius: s.coverCorner, style: .continuous)
-        ZStack {
-            if let image {
-                Image(nsImage: image)
-                    .resizable()
-                    .aspectRatio(contentMode: .fill)
-            } else {
-                LookCoverArt(look: look, key: bookID, title: title, shelves: shelves)
+        // A fixed 2:3 box that the picture fills, so a cover of any shape can't spill over its neighbours.
+        Color.clear
+            .aspectRatio(2 / 3, contentMode: .fit)
+            .overlay {
+                if let image {
+                    Image(nsImage: image)
+                        .resizable()
+                        .scaledToFill()
+                } else {
+                    LookCoverArt(look: look, key: bookID, title: title, shelves: shelves)
+                }
             }
-        }
-        .aspectRatio(2 / 3, contentMode: .fit)
-        .clipShape(shape)
+            .clipShape(shape)
+            .contentShape(shape)
         .overlay {
             switch look {
             case .comic: GeometryReader { g in shape.strokeBorder(color("#141414"), lineWidth: g.size.width < 72 ? 2 : 3) }

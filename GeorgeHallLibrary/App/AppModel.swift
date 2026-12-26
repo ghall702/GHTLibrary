@@ -244,6 +244,20 @@ final class AppModel {
 
     /// The book's bytes, in memory: from the encrypted copy on this Mac if
     /// there is one, otherwise fresh from the server.
+    /// The page layout the library recommends for a book, or nil if it has none (or is offline).
+    func recommendedLayout(_ bookID: String) async -> PageLayout? {
+        if let known = catalogue.book(bookID)?.pageLayout { return known }
+        guard network.isOnline else { return nil }
+        let api = api
+        return try? await withThrowingTaskGroup(of: PageLayout?.self) { group in
+            group.addTask { try await api.pageLayout(bookID) }
+            group.addTask { try await Task.sleep(for: .seconds(6)); return nil }
+            let first = try await group.next() ?? nil
+            group.cancelAll()
+            return first
+        }
+    }
+
     func loadBookData(_ bookID: String) async throws -> (Data, BookFormat) {
         if offline.isKept(bookID) {
             do {

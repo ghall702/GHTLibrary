@@ -55,41 +55,42 @@ struct MainView: View {
                 .environment(model)
         }
         .frame(minWidth: 900, minHeight: 600)
-        .toolbarBackground(LookStore.shared.shown.style.page, for: .windowToolbar)
     }
 
     private var sidebar: some View {
         let look = LookStore.shared.shown
         let s = look.style
-        return ScrollView {
-            VStack(alignment: .leading, spacing: 4) {
-                Text("George Hall Library")
-                    .font(look.display(17))
-                    .tracking(look.tracking(17))
-                    .foregroundStyle(s.onBar)
-                    .padding(.horizontal, 10)
-                    .padding(.bottom, 10)
+        // A native list does its own hit-testing, so clicks land on the row under the pointer.
+        return List {
+            Section {
                 SidebarRow(title: "Home", icon: "house", item: .home, selection: $selection)
                 SidebarRow(title: "All Books", icon: "books.vertical", item: .allBooks, selection: $selection)
                 SidebarRow(title: "Sent to You", icon: "tray", item: .inbox, badge: model.inbox.unread, selection: $selection)
                 SidebarRow(title: "On This Mac", icon: "arrow.down.circle", item: .offline, badge: model.offline.entries.count, selection: $selection)
-                if !model.catalogue.shelves.isEmpty {
+            } header: {
+                Text("George Hall Library")
+                    .font(look.display(17))
+                    .tracking(look.tracking(17))
+                    .foregroundStyle(s.onBar)
+                    .textCase(nil)
+                    .padding(.bottom, 6)
+            }
+            if !model.catalogue.shelves.isEmpty {
+                Section {
+                    ForEach(model.catalogue.shelves) { shelf in
+                        SidebarRow(title: shelf.name, icon: "square.stack", item: .shelf(shelf), selection: $selection)
+                    }
+                } header: {
                     Text("Shelves")
                         .font(look.body(11, weight: 700))
                         .textCase(.uppercase)
                         .foregroundStyle(s.onBar.opacity(0.7))
-                        .padding(.horizontal, 10)
-                        .padding(.top, 16)
-                        .padding(.bottom, 2)
-                    ForEach(model.catalogue.shelves) { shelf in
-                        SidebarRow(title: shelf.name, icon: "square.stack", item: .shelf(shelf), selection: $selection)
-                    }
                 }
             }
-            .padding(10)
         }
+        .listStyle(.sidebar)
         .scrollContentBackground(.hidden)
-        .background(s.bar.ignoresSafeArea())
+        .background(s.bar)
         .navigationSplitViewColumnWidth(min: 200, ideal: 230)
         .safeAreaInset(edge: .bottom) {
             if let me = model.me {
@@ -172,6 +173,9 @@ private struct SidebarRow: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .listRowInsets(EdgeInsets(top: 1, leading: 4, bottom: 1, trailing: 4))
+        .listRowSeparator(.hidden)
+        .listRowBackground(Color.clear)
         .accessibilityAddTraits(on ? .isSelected : [])
     }
 }
