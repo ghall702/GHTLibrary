@@ -9,6 +9,9 @@ on:
       - "Tools/LookPreview/**"
       - ".github/workflows/look-previews.yml"
 
+permissions:
+  contents: write
+
 jobs:
   render:
     runs-on: macos-15
@@ -25,3 +28,12 @@ jobs:
         with:
           name: look-previews
           path: look-previews
+      - name: Attach to a draft release (drafts are private and never offered as updates)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for id in $(gh api "repos/${{ github.repository }}/releases?per_page=100" --jq '.[] | select(.draft and .name == "Look previews") | .id'); do
+            gh api -X DELETE "repos/${{ github.repository }}/releases/$id"
+          done
+          gh release create "look-previews-${{ github.run_id }}" --draft --title "Look previews" \
+            --notes "Pictures of every look, drawn by CI." look-previews/*.png

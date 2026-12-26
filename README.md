@@ -37,6 +37,7 @@ Then sign in with your George Hall Tuition Microsoft 365 account.
 
 | | |
 | --- | --- |
+| 🎨 **Pick your look** | Eleven looks, the same as the Android app: Playground, Premiere, Comic Strip, Story World, Aurora, Cover Story, Scrapbook, Arcade, The Stacks, Paper Cut and Classic. Each has its own colours, lettering, backgrounds and cover artwork. You choose one after signing in, and can change it any time from the account menu, Settings or **View ▸ Look**. |
 | 📚 **Your library** | Every book you're allowed to read, by shelf, with search by title, author, series or ISBN. |
 | 📖 **Real page turns** | Grab a PDF page and it curls under your finger, showing the next page, the crease and the shadow. Let go past halfway to turn it, or before to put it back. EPUB pages tilt gently as they turn. Each turn plays George's recorded page sound; mute it from the speaker button. |
 | ✨ **Ask Copilot** | Press the Copilot button in the reader to ask questions about the book and the page you're on, or make flashcards, summary and recap sheets, phonics sheets and key quotes. Save, share or print the sheets as PDFs. Chats carry over from the library website. |
@@ -82,11 +83,15 @@ GeorgeHallLibrary/
   Reader/     PDFBookView (paper curl that follows the pointer, proportional pages,
               bounded render cache), EPUB (in-memory zip + WKURLSchemeHandler, tilt),
               PageTurnSound (bundled page-turn-v2.mp3)
+  Look/       The eleven looks (colours, words, fonts), backdrops and cover artwork drawn
+              from SVG paths, themed cards, buttons and progress, and the look picker
   Copilot/    Ask Copilot: service (streaming NDJSON), view model, Aurora Glow UI,
               per-account sheet cache. Core/ is also the CopilotCore Swift package.
   Stores/     Catalogue, inbox, progress, network monitor, in-memory cover cache
   Views/      Home, library grid, book detail, inbox, offline books, send book, reader, settings
+  Resources/  page-turn-v2.mp3; Fonts/ (the looks' fonts, SIL Open Font Licence, licences beside them)
 Support/      Info.plist (ghlibrary URL scheme), entitlements
+Tools/        LookPreview: draws every look to a PNG in CI (workflow "Look previews")
 scripts/      register-client.sh (historical: registration is now closed)
 Tests/        CopilotCoreTests (`swift test`): NDJSON parsing, chat state, sheet lines,
               page-image cap, authorised sheet download
@@ -132,6 +137,7 @@ The app builds on every push (GitHub Actions, Xcode 16, macOS 15). The model dec
 - PDF and EPUB reading, single and two-page; page turns by drag, edge tap, trackpad swipe, mouse wheel, arrow keys and a clicker; touch on a smartboard or touchscreen Mac; copy, context menu and print stay disabled.
 - Keep Offline, then read with Wi-Fi off; Remove from This Mac; licence expiry.
 - Reading events queue while offline and send on reconnect.
+- Each look: Home, All Books, Sent to You, On This Mac and a book page; the picker after a fresh sign-in.
 
 ### Notes
 
