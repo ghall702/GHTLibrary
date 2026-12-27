@@ -38,6 +38,7 @@ Then sign in with your George Hall Tuition Microsoft 365 account.
 | | |
 | --- | --- |
 | 🎨 **Pick your look** | Eleven looks, the same as the Android app: Playground, Premiere, Comic Strip, Story World, Aurora, Cover Story, Scrapbook, Arcade, The Stacks, Paper Cut and Classic. Each has its own colours, lettering, backgrounds and cover artwork. You choose one after signing in, and can change it any time from the account menu, Settings or **View ▸ Look**. |
+| 🔗 **Open in app** | "Open in app" on a book page of the library website opens that book here (`ghlibrary://book/<slug>`), even if the app was closed. If you're signed out, it opens once you sign in. |
 | 📚 **Your library** | Every book you're allowed to read, by shelf, with search by title, author, series or ISBN. |
 | 📖 **Real page turns** | Grab a PDF page and it curls under your finger, showing the next page, the crease and the shadow. Let go past halfway to turn it, or before to put it back. EPUB pages tilt gently as they turn. Each turn plays George's recorded page sound; mute it from the speaker button. |
 | ✨ **Ask Copilot** | Press the Copilot button in the reader to ask questions about the book and the page you're on, or make flashcards, summary and recap sheets, phonics sheets and key quotes. Save, share or print the sheets as PDFs. Chats carry over from the library website. |
@@ -93,8 +94,9 @@ GeorgeHallLibrary/
 Support/      Info.plist (ghlibrary URL scheme), entitlements
 Tools/        LookPreview: draws every look to a PNG in CI (workflow "Look previews")
 scripts/      register-client.sh (historical: registration is now closed)
+  Links/      BookLink: the strict ghlibrary://book/<slug> parser (also a Swift package target)
 Tests/        CopilotCoreTests (`swift test`): NDJSON parsing, chat state, sheet lines,
-              page-image cap, authorised sheet download
+              page-image cap, authorised sheet download. LinksTests: book links.
 ```
 
 ### How the brief is met
@@ -137,6 +139,7 @@ The app builds on every push (GitHub Actions, Xcode 16, macOS 15). The model dec
 - PDF and EPUB reading, single and two-page; page turns by drag, edge tap, trackpad swipe, mouse wheel, arrow keys and a clicker; touch on a smartboard or touchscreen Mac; copy, context menu and print stay disabled.
 - Keep Offline, then read with Wi-Fi off; Remove from This Mac; licence expiry.
 - Reading events queue while offline and send on reconnect.
+- `open "ghlibrary://book/<slug>"` with the app closed, with only a reader open, with the main window closed, signed out, and offline for a saved book.
 - Each look: Home, All Books, Sent to You, On This Mac and a book page; the picker after a fresh sign-in.
 
 ### Notes

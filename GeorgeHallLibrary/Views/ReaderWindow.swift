@@ -173,6 +173,7 @@ struct ReaderWindow: View {
     @Environment(AppModel.self) private var model
     let bookID: String
 
+    @Environment(\.openWindow) private var openWindow
     @AppStorage("reader.spread") private var spread = 1
     @AppStorage("reader.turnStyle") private var turnStyle: PageTurnStyle = .turn
     @State private var state = ReaderState()
@@ -189,6 +190,7 @@ struct ReaderWindow: View {
             .toolbar { toolbar }
             .toolbar(copilot == nil ? .visible : .hidden, for: .windowToolbar)
             .background(WindowAccessor { state.attach($0) })
+            .onAppear { if model.windowOpener == nil { model.windowOpener = openWindow } }
             .background { if copilot == nil { keyCommands } }
             .task(id: model.phase) {
                 switch model.phase {

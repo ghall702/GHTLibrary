@@ -1,6 +1,7 @@
 import AppKit
 import Foundation
 import Observation
+import SwiftUI
 
 /// The app's state and services. One per app.
 @Observable
@@ -17,6 +18,10 @@ final class AppModel {
     private(set) var isSigningIn = false
     /// Shown on the sign-in screen (why you were signed out, sign-in errors).
     var notice: String?
+    /// A book asked for by a `ghlibrary://book/<slug>` link, waiting until it can be opened.
+    private(set) var pendingBookSlug: String?
+    /// Opens windows when no view is at hand, such as when a link arrives with every window closed.
+    @ObservationIgnored var windowOpener: OpenWindowAction?
 
     let tokens: TokenManager
     let api: APIClient
@@ -37,6 +42,9 @@ final class AppModel {
     @ObservationIgnored private var observers: [NSObjectProtocol] = []
 
     private static let meStoreName = "me"
+
+    /// The one model, so links reaching the app delegate find it.
+    static let shared = AppModel()
 
     init() {
         tokens = TokenManager(discovery: discovery)
@@ -117,6 +125,46 @@ final class AppModel {
             inbox.startPolling()
         }
         phase = .signedIn
+        openPendingBookIfReady()
+    }
+
+    // MARK: Links
+
+    /// A link sent to the app. Only `ghlibrary://book/<slug>` does anything; the sign-in
+    /// callback never arrives here (the sign-in session takes it).
+    func receive(_ url: URL) {
+        NSApp.activate()
+        guard let slug = BookLink.slug(from: url) else { return }
+        pendingBookSlug = slug
+        if phase == .signedOut {
+            // Signing in happens in the library window, so make sure it's showing.
+            windowOpener?(id: "main")
+        }
+        openPendingBookIfReady()
+    }
+
+    /// Opens the linked book once: signed in, a look picked, and the saved catalogue loaded.
+    func openPendingBookIfReady() {
+        guard let slug = pendingBookSlug, phase == .signedIn, !signingOut,
+              let me, LookStore.shared.isChosen(by: me.id), let open = windowOpener
+        else { return }
+        pendingBookSlug = nil
+        Task { @MainActor in
+            let bookID = await self.bookID(forLink: slug)
+            guard self.phase == .signedIn, self.me?.id == me.id else { return }
+            BookOpener(model: self, openWindow: open).open(bookID)
+            NSApp.activate()
+        }
+    }
+
+    /// The book's UUID when it can be found, so a book already open is brought forward rather
+    /// than opened twice. Otherwise the slug, for the reader to look up and report on.
+    private func bookID(forLink slug: String) async -> String {
+        if let book = catalogue.book(slug) { return book.id }
+        if offline.entries[slug] != nil { return slug }
+        guard network.isOnline, let book = try? await api.book(slug) else { return slug }
+        catalogue.upsert(book)
+        return book.id
     }
 
     // MARK: Sign in / out
@@ -175,6 +223,7 @@ final class AppModel {
 
         me = nil
         notice = reason
+        pendingBookSlug = nil
         phase = .signedOut
     }
 

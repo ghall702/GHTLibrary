@@ -2,7 +2,8 @@ import SwiftUI
 
 @main
 struct GeorgeHallLibraryApp: App {
-    @State private var model = AppModel()
+    @NSApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
+    @State private var model = AppModel.shared
     @State private var updates = UpdateChecker()
 
     init() {
@@ -16,9 +17,6 @@ struct GeorgeHallLibraryApp: App {
                 .environment(updates)
                 .task { await model.start() }
                 .task { updates.startAutomaticChecks() }
-                .onOpenURL { _ in
-                    // ghlibrary:// callbacks are handled by the sign-in session.
-                }
         }
         .defaultSize(width: 1180, height: 780)
         .commands { LibraryCommands(model: model, updates: updates) }
@@ -85,8 +83,20 @@ struct LibraryCommands: Commands {
     }
 }
 
+/// Receives `ghlibrary://` links whether or not any window is open, the app was just launched
+/// by one, or only a reader is showing. The sign-in callback is taken by the sign-in session
+/// itself and never comes here.
+final class AppDelegate: NSObject, NSApplicationDelegate {
+    func application(_ application: NSApplication, open urls: [URL]) {
+        MainActor.assumeIsolated {
+            for url in urls { AppModel.shared.receive(url) }
+        }
+    }
+}
+
 struct RootView: View {
     @Environment(AppModel.self) private var model
+    @Environment(\.openWindow) private var openWindow
     @State private var mustPickLook = false
 
     var body: some View {
@@ -105,6 +115,14 @@ struct RootView: View {
         }
         .sheet(isPresented: $mustPickLook) {
             LookPicker(canCancel: false).environment(model)
+        }
+        .onAppear {
+            model.windowOpener = openWindow
+            model.openPendingBookIfReady()
+        }
+        .onChange(of: mustPickLook) { _, picking in
+            // A link that arrived while the look was being picked opens now.
+            if !picking { model.openPendingBookIfReady() }
         }
     }
 
